@@ -1,0 +1,40 @@
+# 知识库的 HTTPS 入口，运行在本地服务器上。
+# TLS 在这台机器上终止：frp 只转发加密后的字节，公网中转机看不到内容。
+#
+# 需要的环境变量（写在 /etc/default/caddy 或 systemd override 里）：
+#   KB_DOMAIN          例如 kb.example.com
+#   KB_HTTPS_PORT      默认 8443（与 frp 的 remotePort 一致）
+#   KB_FRONTEND_DIST   前端构建产物目录，默认 /opt/pkb/frontend/dist
+# 证书由 issue_cert.sh 申请并自动续期，这里只读取文件。
+
+{
+	# 证书是手动提供的，不让 Caddy 自己去申请，也不去占用 80 端口做跳转。
+	auto_https disable_redirects
+}
+
+{$KB_DOMAIN}:{$KB_HTTPS_PORT:8443} {
+	tls /etc/pkb/tls/fullchain.pem /etc/pkb/tls/key.pem
+
+	encode gzip
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		-Server
+		# 确认整个域名只走 HTTPS 后再打开下一行（对该主机名的所有端口生效）
+		# Strict-Transport-Security "max-age=31536000"
+	}
+
+	# 后端只监听 127.0.0.1:8000，外部只能经由这里访问
+	@backend path /api/* /uploads/* /health
+	handle @backend {
+		reverse_proxy 127.0.0.1:8000
+	}
+
+	# 前端用构建产物（npm run build），不再把 Vite 开发服务器暴露到公网
+	handle {
+		root * {$KB_FRONTEND_DIST:/opt/pkb/frontend/dist}
+		try_files {path} /index.html
+		file_server
+	}
+}

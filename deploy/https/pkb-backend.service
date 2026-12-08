@@ -1,0 +1,19 @@
+# 后端常驻服务，以合并后的 time 用户运行，只监听本机。
+# 安装：sudo cp pkb-backend.service /etc/systemd/system/ && sudo systemctl daemon-reload
+#       sudo systemctl enable --now pkb-backend
+# 按实际情况修改 User、WorkingDirectory、Python 路径。
+[Unit]
+Description=Personal Knowledge Base backend
+After=network.target
+
+[Service]
+User=time
+WorkingDirectory=/opt/pkb/backend
+# 与 scripts/ 读取的是同一个文件，格式为每行 KEY=VALUE
+EnvironmentFile=/home/time/.kb_backend.env
+ExecStart=/home/time/anaconda3/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,16 @@
+# 追加到本地服务器现有的 frpc.toml（frp v0.52 及以上的 TOML 格式）。
+# 类型用 tcp 直通：浏览器的 TLS 连接原样穿过 frp，到本地的 Caddy 才解密。
+# frpc 与 frps 之间的连接从 v0.50.0 起默认就走 TLS，无需另配。
+
+[[proxies]]
+name = "kb-https"
+type = "tcp"
+localIP = "127.0.0.1"
+localPort = 8443
+remotePort = 8443
+
+# 上线验证通过后，删除原来把 Vite(5173) 或后端(8000) 直接暴露出去的那条 proxy。
+# 公网中转机（frps 所在机器）还需要：
+#   1. 安全组/防火墙放行 TCP 8443；
+#   2. frps.toml 若配置了 allowPorts，把 8443 加进去；
+#   3. 域名的 A 记录指向这台中转机的公网 IP。
