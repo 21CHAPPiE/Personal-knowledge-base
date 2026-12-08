@@ -107,3 +107,38 @@ def test_bad_verdict_is_rejected(client):
     pid = make_proposal(client, ids)
     assert client.post("/api/proposals/{}/decide".format(pid),
                        json={"verdict": "maybe"}).status_code == 422
+
+
+def _decision_count(client):
+    return len(client.get("/api/proposals/rubric").json()["decisions"])
+
+
+def test_deciding_a_non_proposal_is_404_and_changes_nothing(client):
+    ids = make_items(client)
+    before = client.get("/api/knowledge/{}".format(ids[0])).json()["tags"]
+    resp = client.post("/api/proposals/{}/decide".format(ids[0]), json={"verdict": "approve"})
+    assert resp.status_code == 404, resp.text
+    assert client.get("/api/knowledge/{}".format(ids[0])).json()["tags"] == before, (
+        "an ordinary item must not be retagged as a resolved proposal")
+    assert _decision_count(client) == 0, "nothing may be written to the decision log"
+
+
+def test_deciding_a_missing_id_is_404(client):
+    assert client.post("/api/proposals/99999/decide", json={"verdict": "dismiss"}).status_code == 404
+
+
+def test_deciding_twice_is_409_and_not_recorded_again(client):
+    ids = make_items(client)
+    pid = make_proposal(client, ids)
+    first = client.post("/api/proposals/{}/decide".format(pid), json={"verdict": "dismiss"})
+    assert first.status_code == 200, first.text
+    tags_after_first = client.get("/api/knowledge/{}".format(pid)).json()["tags"]
+
+    again = client.post("/api/proposals/{}/decide".format(pid), json={"verdict": "approve"})
+    assert again.status_code == 409, again.text
+    assert _decision_count(client) == 1, "a repeated verdict must not add a second log line"
+    assert client.get("/api/knowledge/{}".format(pid)).json()["tags"] == tags_after_first
+    for kid in ids:
+        assert not any(t.startswith("about:") for t in
+                       client.get("/api/knowledge/{}".format(kid)).json()["tags"]), (
+            "a refused second verdict must not link the items either")

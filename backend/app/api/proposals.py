@@ -77,4 +77,6 @@ def decide(proposal_id: int, data: DecideRequest,
         return review_service.decide(conn, proposal_id, data.verdict,
                                      note=data.note, by=data.by)
     except review_service.ProposalNotFound:
-        raise HTTPException(404, f"proposal {proposal_id} not found")
+        raise HTTPException(404, f"no open proposal {proposal_id}")
+    except review_service.ProposalAlreadyDecided:
+        raise HTTPException(409, f"proposal {proposal_id} has already been decided")

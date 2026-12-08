@@ -97,7 +97,7 @@ tag 记录它涉及哪些条目。
 | PUT | `/api/proposals/rubric` | body `{"criteria": "…"}`，只替换【判断标准】段，【决策记录】不动；返回更新后的条目 |
 | POST | `/api/proposals/rubric/synthesize` | 用 LLM 从已有决策归纳一版判断标准，返回 `{criteria, provider, decisions}`，**不保存**；LLM 未配置或可用决策少于 4 条时 `criteria` 为空串；provider 报错 502 |
 | GET | `/api/proposals/{id}/items` | 提案涉及的条目（按 `about:logic-…` tag 实时读取）；404 若不存在 |
-| POST | `/api/proposals/{id}/decide` | body `{"verdict": "approve"\|"dismiss", "note": "…", "by": "human"}`；`approve` 时给涉及的条目加上同一个 `about:` tag；提案改为 `kind:proposal-resolved` 并加 `decision:<verdict>`、`decided-by:<by>`；决策追加到【决策记录】。返回 `{proposal, linked_items}`；verdict 非法 422，404 若不存在 |
+| POST | `/api/proposals/{id}/decide` | body `{"verdict": "approve"\|"dismiss", "note": "…", "by": "human"}`；`approve` 时给涉及的条目加上同一个 `about:` tag；提案改为 `kind:proposal-resolved` 并加 `decision:<verdict>`、`decided-by:<by>`；决策追加到【决策记录】。返回 `{proposal, linked_items}`；verdict 非法 422；目标不存在或不是待审提案 404；已决定过的再次决定 409（不改任何东西、不重复记录） |
 
 ## LLM `/api/llm`
 
@@ -147,7 +147,7 @@ tag 记录它涉及哪些条目。
 - 400：参数语义错误（如 `project_id` 不存在、空文件）
 - 401：设置了 `KB_API_TOKEN` 但请求缺少/错误的 `Authorization: Bearer <token>`
 - 404：项目/条目/附件/提案不存在（`detail` 为字符串）
-- 409：项目重名
+- 409：项目重名；提案已决定过
 - 413：附件超限（`KB_UPLOAD_MAX_BYTES`）
 - 415：附件扩展名不在白名单
 - 422：FastAPI 参数校验（`detail` 为校验错误数组）；`decide` 的 verdict 非法

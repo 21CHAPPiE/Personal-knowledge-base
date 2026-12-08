@@ -39,6 +39,11 @@ class ProposalNotFound(Exception):
         self.proposal_id = proposal_id
 
 
+class ProposalAlreadyDecided(Exception):
+    def __init__(self, proposal_id: int):
+        self.proposal_id = proposal_id
+
+
 def _row(conn: sqlite3.Connection, knowledge_id: int):
     return conn.execute(
         "SELECT k.*, p.name AS project_name FROM knowledge_items k"
@@ -150,11 +155,40 @@ def decide(conn: sqlite3.Connection, proposal_id: int, verdict: str,
     approve links the referenced items to each other by giving them the
     proposal's own key as a shared tag — the lightest thing that makes the
     connection real and findable without rewriting anything anyone wrote.
+
+    Only an open proposal can be decided: any other item is ProposalNotFound
+    (deciding it would retag ordinary knowledge as a resolved proposal), and
+    one already decided is ProposalAlreadyDecided (a second verdict would add
+    a second line to the evidence the rubric is built from). The check and
+    the writes share one immediate transaction, so two concurrent verdicts
+    cannot both get past it.
     """
-    row = _row(conn, proposal_id)
-    if row is None:
-        raise ProposalNotFound(proposal_id)
-    tags = list(parse_tags(row["tags"]))
+    if not conn.in_transaction:
+        conn.execute("BEGIN IMMEDIATE")
+    try:
+        row = _row(conn, proposal_id)
+        tags = list(parse_tags(row["tags"])) if row is not None else []
+        if PROPOSAL_TAG not in tags:
+            if RESOLVED_TAG in tags:
+                raise ProposalAlreadyDecided(proposal_id)
+            raise ProposalNotFound(proposal_id)
+        linked = _apply_verdict(conn, proposal_id, tags, verdict, note, by)
+        conn.commit()
+    except BaseException:
+        conn.rollback()
+        raise
+
+    return {
+        "proposal": knowledge_out(_row(conn, proposal_id),
+                                  attachments=list_attachment_rows(conn, proposal_id)),
+        "linked_items": linked,
+    }
+
+
+def _apply_verdict(conn: sqlite3.Connection, proposal_id: int, tags: List[str],
+                   verdict: str, note: Optional[str], by: str) -> List[int]:
+    """The writes of a verdict, inside the caller's transaction. Returns the
+    item ids that gained the proposal's link tag."""
     about = _about_key(tags)
 
     linked = []
@@ -172,13 +206,7 @@ def decide(conn: sqlite3.Connection, proposal_id: int, verdict: str,
         (",".join(tags), utcnow_iso(), proposal_id),
     )
     _append_decision(conn, about, verdict, note or "", by)
-    conn.commit()
-
-    return {
-        "proposal": knowledge_out(_row(conn, proposal_id),
-                                  attachments=list_attachment_rows(conn, proposal_id)),
-        "linked_items": linked,
-    }
+    return linked
 
 
 def pending(conn: sqlite3.Connection, limit: int = 50) -> List[dict]:
