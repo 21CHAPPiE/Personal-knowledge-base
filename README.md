@@ -46,7 +46,7 @@ Windows 下也可用 `scripts/dev.ps1` 一键启动前后端，Linux/macOS 用 `
   scripts/dev.sh
   ```
 - **systemd 常驻**：`deploy/https/pkb-backend.service`（以及本机旧的 `deploy/systemd/kb-backend.service`）用
-  `EnvironmentFile=/home/time/.kb_backend.env` 注入，格式同为每行 `KEY=VALUE`。
+  `EnvironmentFile=<服务账户家目录>/.kb_backend.env` 注入，格式同为每行 `KEY=VALUE`。
 - **`scripts/` 下直连模型的抽取脚本**（`kb_unpack.py`、`kb_causality.py`、`kb_relations.py`、`kb_book_extract*.py`）
   按「进程环境 → `~/.kb_backend.env` → `~/.claude/kb-credentials`」的顺序自己取 `KB_*` 和 `QWEN_*`，
   所以它们和后端共用同一个 `~/.kb_backend.env`。

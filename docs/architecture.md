@@ -233,7 +233,7 @@ Claude Code / Codex
 - 上传限制：默认 10MB/文件；原始文件名只做元数据展示（清洗控制字符），服务端文件名才是存储依据。
 - SQLite：WAL（并发读）、`foreign_keys=ON`、每请求独立连接、`row_factory=Row`。
 - 跨平台路径全部 `pathlib`/`os.path`，不硬编码分隔符；UTF-8 显式编码（含 Windows 控制台输出）。
-- 密钥只存在于进程环境：`config.py` 只读环境变量，**不读 `.env` 文件**。前台启动和 `scripts/dev.sh` / `dev.ps1` 继承启动 shell 的环境（dev 脚本不加载任何文件，可先 `set -a; . ~/.kb_backend.env; set +a`）；systemd 单元（`deploy/https/pkb-backend.service`、本机 `deploy/systemd/kb-backend.service`）用 `EnvironmentFile=/home/time/.kb_backend.env`；`scripts/` 下直连模型的抽取脚本按「进程环境 → `~/.kb_backend.env` → `~/.claude/kb-credentials`」取值。`.env.example` 只是变量清单；`.env` 仍在 .gitignore 里，`~/.kb_backend.env` 在仓库外。
+- 密钥只存在于进程环境：`config.py` 只读环境变量，**不读 `.env` 文件**。前台启动和 `scripts/dev.sh` / `dev.ps1` 继承启动 shell 的环境（dev 脚本不加载任何文件，可先 `set -a; . ~/.kb_backend.env; set +a`）；systemd 单元（`deploy/https/pkb-backend.service`、本机 `deploy/systemd/kb-backend.service`）用 `EnvironmentFile=<服务账户家目录>/.kb_backend.env`；`scripts/` 下直连模型的抽取脚本按「进程环境 → `~/.kb_backend.env` → `~/.claude/kb-credentials`」取值。`.env.example` 只是变量清单；`.env` 仍在 .gitignore 里，`~/.kb_backend.env` 在仓库外。
 
 ## 10. 测试策略
 

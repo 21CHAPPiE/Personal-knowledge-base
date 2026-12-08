@@ -23,7 +23,7 @@
 每个项目目录对应一个独立的记忆文件夹，比如这个项目对应：
 
 ```
-/home/oem/.claude/projects/-home-oem-Personal-knowledge-base/memory/
+<服务账户家目录>/.claude/projects/<把项目绝对路径里的 / 换成 - 得到的目录名>/memory/
 ```
 
 换一个项目目录，就是完全不同的一份记忆——不共享。这次会话开始时我检查过这个目录，**当时是空
