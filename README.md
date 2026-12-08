@@ -95,7 +95,7 @@ Codex CLI 的一键注册命令（`codex mcp add ...`）和完整流程见 [`AGE
 目录、任何时候新开的 Claude Code 会话都会自动发现 `kb` 这个 skill，不用再管：
 
 ```bash
-# Linux / macOS（用 bash <(...)，不要用 curl ... | bash：后者让脚本里的 read 读到脚本自身而不是键盘）
+# Linux / macOS（curl ... | bash 也可以；脚本从 /dev/tty 读输入，输入 token 时不回显）
 bash <(curl -fsSL https://raw.githubusercontent.com/21CHAPPiE/Personal-knowledge-base/main/scripts/install_kb_skill.sh)
 ```
 

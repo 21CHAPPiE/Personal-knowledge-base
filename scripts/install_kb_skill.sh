@@ -17,7 +17,11 @@
 # from this project. Everything after this one command is automatic.
 #
 # Usage:
-#   curl -fsSL https://raw.githubusercontent.com/21CHAPPiE/Personal-knowledge-base/main/scripts/install_kb_skill.sh | bash
+#   bash <(curl -fsSL https://raw.githubusercontent.com/21CHAPPiE/Personal-knowledge-base/main/scripts/install_kb_skill.sh)
+#   bash <(curl -fsSL <KB_BASE_URL>/api/skill/install.sh)     # 不经 GitHub
+# `curl ... | bash` also works: the prompts read from /dev/tty, not from stdin,
+# because under a pipe stdin *is* this script and a plain `read` would consume
+# its next line as the answer.
 set -euo pipefail
 
 SKILL_DIR="$HOME/.claude/skills/kb"
@@ -27,9 +31,17 @@ if [ -f "$CREDS_FILE" ]; then
   # shellcheck disable=SC1090
   source "$CREDS_FILE"
 else
+  no_tty() {
+    echo "读不到终端输入（没有 /dev/tty）。请在交互式终端里运行，或者先手动创建 $CREDS_FILE" >&2
+    echo "（两行：KB_BASE_URL=... 和 KB_API_TOKEN=...，然后 chmod 600）。" >&2
+    exit 1
+  }
   echo "这台机器上第一次接这个知识库，填一下连接信息："
-  read -r -p "KB_BASE_URL（跟知识库后端同一台机器就直接回车用默认值；不同机器要填公网地址）[http://127.0.0.1:8000]: " KB_BASE_URL
-  read -r -p "KB_API_TOKEN（后端没配置鉴权就直接回车留空）: " KB_API_TOKEN
+  read -r -p "KB_BASE_URL（跟知识库后端同一台机器就直接回车用默认值；不同机器要填公网地址）[http://127.0.0.1:8000]: " KB_BASE_URL < /dev/tty || no_tty
+  # -s: the token is not echoed while typing, so it never lands on screen or
+  # in a terminal recording. read -s swallows the Enter, hence the newline.
+  read -r -s -p "KB_API_TOKEN（输入时不显示；后端没配置鉴权就直接回车留空）: " KB_API_TOKEN < /dev/tty || no_tty
+  echo >&2
   KB_BASE_URL="${KB_BASE_URL:-http://127.0.0.1:8000}"
 fi
 

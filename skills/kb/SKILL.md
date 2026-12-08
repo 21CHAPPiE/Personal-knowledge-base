@@ -39,9 +39,8 @@ never use `curl -v`, `--trace`, `set -x` or similar debugging that prints the
   `bash <(curl -fsSL <KB_BASE_URL>/api/skill/install.sh)` on Linux/macOS, or
   `irm <KB_BASE_URL>/api/skill/install.ps1 | iex` in Windows PowerShell (the
   installer prompts for both values, writes the file with `chmod 600`, and
-  installs this skill at user scope). Use `bash <(...)`, not `curl ... | bash`
-  — piped into bash, the installer's prompts read the script itself instead
-  of the keyboard. Only if the user cannot run it, ask in the conversation
+  installs this skill at user scope; the token is not echoed while typed).
+  Only if the user cannot run it, ask in the conversation
   ("知识库的 KB_BASE_URL 是什么？（不填默认 http://127.0.0.1:8000）" and
   "有没有 KB_API_TOKEN？（后端没配置鉴权可以留空）"), write both values to
   `~/.claude/kb-credentials` and `chmod 600` it.
