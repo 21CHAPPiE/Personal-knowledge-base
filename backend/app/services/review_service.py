@@ -52,12 +52,21 @@ def _row(conn: sqlite3.Connection, knowledge_id: int):
     ).fetchone()
 
 
-def get_or_create_rubric(conn: sqlite3.Connection) -> sqlite3.Row:
-    row = conn.execute(
+def find_rubric(conn: sqlite3.Connection) -> Optional[sqlite3.Row]:
+    """The rubric item if it exists. Read-only: reading the standard must not
+    be what brings it into existence."""
+    return conn.execute(
         "SELECT k.*, NULL AS project_name FROM knowledge_items k"
         " WHERE (',' || k.tags || ',') LIKE ? ORDER BY k.id LIMIT 1",
         ["%,{},%".format(RUBRIC_TAG)],
     ).fetchone()
+
+
+def get_or_create_rubric(conn: sqlite3.Connection) -> sqlite3.Row:
+    """For write paths only. Does not commit: the creation belongs to the
+    caller's transaction, so a write that fails afterwards leaves no rubric
+    behind either."""
+    row = find_rubric(conn)
     if row is not None:
         return row
     now = utcnow_iso()
@@ -67,13 +76,14 @@ def get_or_create_rubric(conn: sqlite3.Connection) -> sqlite3.Row:
         " VALUES (NULL, 'project_note', ?, ?, 'review', ?, NULL, ?, ?)",
         (RUBRIC_TITLE, RUBRIC_SEED, RUBRIC_TAG, now, now),
     )
-    conn.commit()
     return _row(conn, cur.lastrowid)
 
 
 def rubric_criteria(conn: sqlite3.Connection) -> str:
-    """Just the criteria half — what an automated decision is judged against."""
-    content = get_or_create_rubric(conn)["content"] or ""
+    """Just the criteria half — what an automated decision is judged against.
+    Empty when no rubric exists yet."""
+    rubric = find_rubric(conn)
+    content = (rubric["content"] if rubric is not None else "") or ""
     match = re.search(
         re.escape(CRITERIA_HEADING) + r"\s*\n(.*?)(?=\n\s*" + re.escape(LOG_HEADING) + r"|\Z)",
         content, re.S)
@@ -81,7 +91,8 @@ def rubric_criteria(conn: sqlite3.Connection) -> str:
 
 
 def decision_log(conn: sqlite3.Connection) -> List[str]:
-    content = get_or_create_rubric(conn)["content"] or ""
+    rubric = find_rubric(conn)
+    content = (rubric["content"] if rubric is not None else "") or ""
     match = re.search(re.escape(LOG_HEADING) + r"\s*\n(.*)\Z", content, re.S)
     if not match:
         return []

@@ -262,7 +262,7 @@ export async function decideProposal(id: number, verdict: 'approve' | 'dismiss',
   }))
 }
 
-export async function getRubric(): Promise<{ item: KnowledgeItem; criteria: string; decisions: string[] }> {
+export async function getRubric(): Promise<{ item: KnowledgeItem | null; criteria: string; decisions: string[] }> {
   return json(await apiFetch('/api/proposals/rubric'))
 }
 

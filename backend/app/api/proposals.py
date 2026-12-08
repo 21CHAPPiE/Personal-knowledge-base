@@ -26,9 +26,11 @@ def list_pending(limit: int = 50, conn: sqlite3.Connection = Depends(get_db)):
 def get_rubric(conn: sqlite3.Connection = Depends(get_db)):
     from app.services.common import knowledge_out
 
-    rubric = review_service.get_or_create_rubric(conn)
+    # Read-only: before the first decision or PUT there is no rubric item,
+    # and the answer is an empty standard rather than a write.
+    rubric = review_service.find_rubric(conn)
     return {
-        "item": knowledge_out(rubric, attachments=[]),
+        "item": knowledge_out(rubric, attachments=[]) if rubric is not None else None,
         "criteria": review_service.rubric_criteria(conn),
         "decisions": review_service.decision_log(conn),
     }

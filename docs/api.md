@@ -93,7 +93,7 @@ tag 记录它涉及哪些条目。
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/api/proposals?limit=` | 待审提案列表（`limit` 默认 50），最新在前，返回知识条目（含 `content_preview`） |
-| GET | `/api/proposals/rubric` | `{item, criteria, decisions}`：审核标准条目、【判断标准】正文、【决策记录】逐行列表；条目不存在时会先创建 |
+| GET | `/api/proposals/rubric` | `{item, criteria, decisions}`：审核标准条目、【判断标准】正文、【决策记录】逐行列表。只读：还没有任何决策或 PUT 时条目不存在，返回 `{"item": null, "criteria": "", "decisions": []}`；条目在第一次决定或 PUT 时随该次写入一起创建 |
 | PUT | `/api/proposals/rubric` | body `{"criteria": "…"}`，只替换【判断标准】段，【决策记录】不动；返回更新后的条目 |
 | POST | `/api/proposals/rubric/synthesize` | 用 LLM 从已有决策归纳一版判断标准，返回 `{criteria, provider, decisions}`，**不保存**；LLM 未配置或可用决策少于 4 条时 `criteria` 为空串；provider 报错 502 |
 | GET | `/api/proposals/{id}/items` | 提案涉及的条目（按 `about:logic-…` tag 实时读取）；404 若不存在 |

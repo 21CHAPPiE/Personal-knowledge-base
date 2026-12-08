@@ -142,3 +142,102 @@ def test_deciding_twice_is_409_and_not_recorded_again(client):
         assert not any(t.startswith("about:") for t in
                        client.get("/api/knowledge/{}".format(kid)).json()["tags"]), (
             "a refused second verdict must not link the items either")
+
+
+def _rubric_rows(client):
+    import sqlite3
+
+    import app.config as config
+
+    conn = sqlite3.connect(str(config.get_settings().db_path))
+    try:
+        return conn.execute(
+            "SELECT COUNT(*) FROM knowledge_items WHERE (',' || tags || ',') LIKE '%,kind:review-rubric,%'"
+        ).fetchone()[0]
+    finally:
+        conn.close()
+
+
+def test_reading_the_rubric_never_writes(client):
+    total_before = len(client.get("/api/knowledge?limit=100").json())
+    body = client.get("/api/proposals/rubric").json()
+    assert body == {"item": None, "criteria": "", "decisions": []}
+    assert _rubric_rows(client) == 0, "a GET must not create the rubric item"
+    assert len(client.get("/api/knowledge?limit=100").json()) == total_before
+
+
+def test_match_patterns_does_not_create_the_rubric(client, monkeypatch):
+    from app.api import llm as llm_api
+
+    seen = {}
+
+    class FakeProvider:
+        name = "fake"
+
+        def is_configured(self):
+            return True
+
+        def match_patterns(self, patterns, rubric=""):
+            seen["rubric"] = rubric
+            return []
+
+    monkeypatch.setattr(llm_api, "get_llm_provider", lambda: FakeProvider())
+    resp = client.post("/api/llm/match-patterns", json={"patterns": [
+        {"id": 1, "pattern": "a"}, {"id": 2, "pattern": "b"}]})
+    assert resp.status_code == 200, resp.text
+    assert seen["rubric"] == "", "no rubric yet means an empty standard"
+    assert _rubric_rows(client) == 0
+
+
+def test_first_write_creates_the_rubric_once(client):
+    ids = make_items(client)
+    pid = make_proposal(client, ids)
+    client.post("/api/proposals/{}/decide".format(pid), json={"verdict": "dismiss"})
+    client.put("/api/proposals/rubric", json={"criteria": "x"})
+    assert _rubric_rows(client) == 1
+    assert client.get("/api/proposals/rubric").json()["item"]["id"] is not None
+
+
+def test_failed_decision_rolls_back_the_new_rubric_too(client, monkeypatch):
+    # The rubric is created inside the decision's transaction; if recording
+    # the decision fails, neither the proposal nor a half-made rubric survives.
+    from app.services import review_service
+
+    ids = make_items(client)
+    pid = make_proposal(client, ids)
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("simulated failure")
+
+    monkeypatch.setattr(review_service, "_append_decision", boom)
+    import pytest
+
+    with pytest.raises(RuntimeError):
+        client.post("/api/proposals/{}/decide".format(pid), json={"verdict": "approve"})
+    assert "kind:proposal" in client.get("/api/knowledge/{}".format(pid)).json()["tags"]
+    assert _rubric_rows(client) == 0
+    for kid in ids:
+        assert not any(t.startswith("about:") for t in
+                       client.get("/api/knowledge/{}".format(kid)).json()["tags"])
+
+
+def test_failed_rubric_creation_mid_decision_leaves_proposal_open(client, monkeypatch):
+    # get_or_create_rubric used to commit on its own, which committed the
+    # proposal's retagging halfway through a decision.
+    from app.services import review_service
+
+    ids = make_items(client)
+    pid = make_proposal(client, ids)
+    real = review_service.get_or_create_rubric
+
+    def create_then_fail(conn):
+        real(conn)
+        raise RuntimeError("simulated failure after creating the rubric")
+
+    monkeypatch.setattr(review_service, "get_or_create_rubric", create_then_fail)
+    import pytest
+
+    with pytest.raises(RuntimeError):
+        client.post("/api/proposals/{}/decide".format(pid), json={"verdict": "dismiss"})
+    assert "kind:proposal" in client.get("/api/knowledge/{}".format(pid)).json()["tags"]
+    assert _rubric_rows(client) == 0
