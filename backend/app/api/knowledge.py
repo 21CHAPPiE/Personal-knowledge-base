@@ -5,6 +5,7 @@ from typing import List, Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 
+from app.config import get_settings
 from app.db.database import get_db
 from app.models.schemas import KnowledgeCreate, KnowledgeUpdate
 from app.services import attachment_service, knowledge_service
@@ -13,11 +14,22 @@ router = APIRouter(prefix="/api/knowledge", tags=["knowledge"])
 
 
 def _validate_upload(upload: UploadFile, max_bytes: int) -> dict:
-    data = upload.file.read()
+    # Read one byte past the limit: enough to know it is too large without
+    # pulling an arbitrarily large body into memory.
+    data = upload.file.read(max_bytes + 1)
     if len(data) > max_bytes:
         raise HTTPException(413, f"file larger than {max_bytes} bytes")
     mime = (upload.content_type or "").split(";")[0].strip()
     return {"name": upload.filename or "file", "bytes": data, "mime": mime}
+
+
+def _attachment_http_error(exc: attachment_service.AttachmentError, max_bytes: int) -> HTTPException:
+    """One mapping for both upload paths, so they answer the same way."""
+    if isinstance(exc, attachment_service.FileTooLarge):
+        return HTTPException(413, f"file larger than {max_bytes} bytes")
+    if isinstance(exc, attachment_service.BadExtension):
+        return HTTPException(415, f"unsupported extension: {exc}")
+    return HTTPException(400, str(exc))
 
 
 @router.get("/recent")
@@ -55,9 +67,12 @@ def create_knowledge(
         title=title, content=content, type=type, project_id=project_id,
         tags=tags, source=source,
     )
-    upload = _validate_upload(file, 10 * 1024 * 1024) if file is not None else None
+    max_bytes = get_settings().upload_max_bytes
+    upload = _validate_upload(file, max_bytes) if file is not None else None
     try:
         return knowledge_service.create_knowledge(conn, data, file=upload)
+    except attachment_service.AttachmentError as exc:
+        raise _attachment_http_error(exc, max_bytes)
     except ValueError as exc:
         raise HTTPException(400, str(exc))
 
@@ -102,8 +117,6 @@ def upload_attachment(
     file: UploadFile = File(...),
     conn: sqlite3.Connection = Depends(get_db),
 ):
-    from app.config import get_settings
-
     row = conn.execute("SELECT id FROM knowledge_items WHERE id = ?", (knowledge_id,)).fetchone()
     if not row:
         raise HTTPException(404, f"knowledge {knowledge_id} not found")
@@ -111,9 +124,5 @@ def upload_attachment(
     upload = _validate_upload(file, settings.upload_max_bytes)
     try:
         return attachment_service.create_attachment(conn, knowledge_id, upload["name"], upload["bytes"], upload["mime"])
-    except attachment_service.FileTooLarge:
-        raise HTTPException(413, f"file larger than {settings.upload_max_bytes} bytes")
-    except attachment_service.BadExtension as exc:
-        raise HTTPException(415, f"unsupported extension: {exc}")
     except attachment_service.AttachmentError as exc:
-        raise HTTPException(400, str(exc))
+        raise _attachment_http_error(exc, settings.upload_max_bytes)

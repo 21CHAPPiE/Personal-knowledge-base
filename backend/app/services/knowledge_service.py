@@ -4,8 +4,8 @@ import sqlite3
 from typing import List, Optional
 
 from app.models.schemas import KnowledgeCreate, KnowledgeUpdate
+from app.services import attachment_service
 from app.services.attachment_service import (
-    create_attachment,
     delete_attachments_for_knowledge,
     list_attachment_rows,
 )
@@ -32,20 +32,36 @@ def create_knowledge(conn: sqlite3.Connection, data: KnowledgeCreate,
 
     For type=voice with a file and an STT provider configured, a transcript is
     attempted and written to content when the caller passed no content.
+
+    The file is validated before anything is written (AttachmentError
+    propagates with nothing created), and the item, the file and its
+    attachment row are committed together: any failure in between rolls the
+    item back and removes the file, so a rejected upload never leaves an
+    orphan item behind.
     """
     if data.project_id is not None and not find_project(conn, data.project_id):
         raise ValueError(f"project_id {data.project_id} does not exist")
+    checked = None
+    if file is not None:
+        checked = attachment_service.validate_upload(file["name"], file["bytes"], file.get("mime", ""))
     now = utcnow_iso()
     tags = ",".join(parse_tags(data.tags))
-    cur = conn.execute(
-        "INSERT INTO knowledge_items (project_id, type, title, content, source, tags, summary, created_at, updated_at)"
-        " VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?)",
-        (data.project_id, data.type, data.title, data.content, data.source, tags, now, now),
-    )
-    conn.commit()
-    knowledge_id = cur.lastrowid
-    if file is not None:
-        create_attachment(conn, knowledge_id, file["name"], file["bytes"], file.get("mime", ""))
+    stored_name = None
+    try:
+        cur = conn.execute(
+            "INSERT INTO knowledge_items (project_id, type, title, content, source, tags, summary, created_at, updated_at)"
+            " VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?)",
+            (data.project_id, data.type, data.title, data.content, data.source, tags, now, now),
+        )
+        knowledge_id = cur.lastrowid
+        if checked is not None:
+            stored_name = attachment_service.store_attachment(conn, knowledge_id, checked, file["bytes"])
+        conn.commit()
+    except BaseException:
+        conn.rollback()
+        if stored_name is not None:
+            attachment_service.remove_upload_file(stored_name)
+        raise
 
     stt_info = None
     if data.type == "voice" and file is not None and not (data.content or "").strip():

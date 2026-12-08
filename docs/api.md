@@ -36,7 +36,7 @@
 |---|---|---|
 | GET | `/api/knowledge?project_id=&type=&tag=&q=&limit=&offset=` | 列表；`q` 存在时走搜索（同 `/api/search` 语义） |
 | GET | `/api/knowledge/recent?limit=` | 最近创建（默认 20，上限 100） |
-| POST | `/api/knowledge` | **multipart/form-data** 创建。字段：`title`(1-200, 必填)、`content`(≤50000)、`type`(text/voice/screenshot/project_note, 默认 text)、`project_id`、`tags`(可重复)、`source`(默认 `manual`)、`file`(可选附件，与附件端点同样的扩展名白名单与魔数识别；此端点路由层固定 10MB 上限)。`project_id` 不存在返回 400。`type=voice` 带文件且正文为空、STT 已配置时自动转写。201 返回完整条目含 attachments |
+| POST | `/api/knowledge` | **multipart/form-data** 创建。字段：`title`(1-200, 必填)、`content`(≤50000)、`type`(text/voice/screenshot/project_note, 默认 text)、`project_id`、`tags`(可重复)、`source`(默认 `manual`)、`file`(可选附件，与附件端点同样的扩展名白名单、魔数识别和 `KB_UPLOAD_MAX_BYTES` 上限，错误码同样是 400/413/415；先校验附件再写库，条目与附件同一事务提交，任何一步失败都不留下条目)。`project_id` 不存在返回 400。`type=voice` 带文件且正文为空、STT 已配置时自动转写。201 返回完整条目含 attachments |
 | GET | `/api/knowledge/{id}` | 单条（含 attachments）；404 若不存在 |
 | PATCH | `/api/knowledge/{id}` | JSON 更新：`title`/`content`/`type`/`project_id`/`tags`/`source`/`summary` 任意子集 |
 | DELETE | `/api/knowledge/{id}` | 删除条目及其附件 |

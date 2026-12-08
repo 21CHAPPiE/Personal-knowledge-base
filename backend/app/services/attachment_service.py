@@ -57,10 +57,12 @@ def _ext_of(filename: str) -> str:
     return filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
 
 
-def validate_and_store(knowledge_id: int, filename: str, data: bytes, declared_mime: str) -> Tuple[str, str, str]:
-    """Validate and persist one upload. Returns (stored_name, file_path_rel, final_mime).
+def validate_upload(filename: str, data: bytes, declared_mime: str) -> dict:
+    """Check one upload without touching disk or the database.
 
-    Raises AttachmentError subclasses on bad input.
+    Returns {original, ext, mime}. Raises AttachmentError subclasses on bad
+    input — callers run this before writing anything, so a rejected file never
+    leaves a half-created knowledge item behind.
     """
     settings = get_settings()
     if not data:
@@ -77,7 +79,12 @@ def validate_and_store(knowledge_id: int, filename: str, data: bytes, declared_m
     # webm (RIFF) and mp4 (ftyp) share no simple magic; trust declared mime for those
     if ext in VIDEO_EXTS and not final_mime.startswith("video/"):
         final_mime = declared_mime if declared_mime.startswith("video/") else f"video/{ext}"
+    return {"original": original, "ext": ext, "mime": final_mime}
 
+
+def write_upload_file(ext: str, data: bytes) -> str:
+    """Persist bytes under a fresh uuid name. Returns the stored name."""
+    settings = get_settings()
     stored_name = uuid.uuid4().hex[:12] + "." + ext
     settings.uploads_dir.mkdir(parents=True, exist_ok=True)
     target = (settings.uploads_dir / stored_name).resolve()
@@ -86,19 +93,58 @@ def validate_and_store(knowledge_id: int, filename: str, data: bytes, declared_m
     if not str(target).startswith(str(uploads_root) + os.sep):
         raise AttachmentError(f"stored path escaped uploads root: {target}")
     target.write_bytes(data)
-    return stored_name, stored_name, final_mime
+    return stored_name
+
+
+def remove_upload_file(stored_name: str) -> None:
+    """Best-effort cleanup of a file whose database row never committed."""
+    try:
+        target = (get_settings().uploads_dir / stored_name).resolve()
+        if target.exists():
+            target.unlink()
+    except OSError:
+        pass
+
+
+def insert_attachment_row(conn: sqlite3.Connection, knowledge_id: int, original: str,
+                          stored_name: str, mime: str, size: int) -> int:
+    """Insert one attachment row without committing; returns its id."""
+    cur = conn.execute(
+        "INSERT INTO attachments (knowledge_id, filename, stored_name, mime_type, file_path, size_bytes, created_at)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (knowledge_id, original, stored_name, mime, stored_name, size, utcnow_iso()),
+    )
+    return cur.lastrowid
+
+
+def store_attachment(conn: sqlite3.Connection, knowledge_id: int, checked: dict, data: bytes) -> str:
+    """Write the file and its row inside the caller's open transaction.
+
+    The caller commits. If the row cannot be written, the file is removed
+    before the error propagates; if the caller later rolls back, it must call
+    remove_upload_file with the returned stored name.
+    """
+    stored_name = write_upload_file(checked["ext"], data)
+    try:
+        insert_attachment_row(conn, knowledge_id, checked["original"], stored_name,
+                              checked["mime"], len(data))
+    except BaseException:
+        remove_upload_file(stored_name)
+        raise
+    return stored_name
 
 
 def create_attachment(conn: sqlite3.Connection, knowledge_id: int, filename: str,
                       data: bytes, declared_mime: str) -> dict:
-    stored_name, file_path, final_mime = validate_and_store(knowledge_id, filename, data, declared_mime)
-    cur = conn.execute(
-        "INSERT INTO attachments (knowledge_id, filename, stored_name, mime_type, file_path, size_bytes, created_at)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?)",
-        (knowledge_id, sanitize_original_name(filename), stored_name, final_mime, file_path, len(data), utcnow_iso()),
-    )
-    conn.commit()
-    row = conn.execute("SELECT * FROM attachments WHERE id = ?", (cur.lastrowid,)).fetchone()
+    checked = validate_upload(filename, data, declared_mime)
+    stored_name = store_attachment(conn, knowledge_id, checked, data)
+    try:
+        conn.commit()
+    except BaseException:
+        conn.rollback()
+        remove_upload_file(stored_name)
+        raise
+    row = conn.execute("SELECT * FROM attachments WHERE stored_name = ?", (stored_name,)).fetchone()
     return attachment_out(row)
 
 
