@@ -8,7 +8,7 @@
 
 | 组件 | 技术 | 说明 |
 |------|------|------|
-| Backend | Python 3.9 + FastAPI | 唯一后端，提供 REST API；/health 健康检查 |
+| Backend | Python 3.8.10 + FastAPI | 唯一后端，提供 REST API；/health 健康检查 |
 | Frontend | Vue 3 + TypeScript + Vite (PWA) | PC/手机浏览器使用；页面（以 `frontend/src/router/index.ts` 为准）：首页 `/`、知识列表 `/knowledge`、新建 `/knowledge/new`、详情 `/knowledge/:id`、项目 `/projects`、项目详情 `/projects/:id`、搜索 `/search`、图谱 `/graph`、待审 `/review`、访问日志 `/audit`；开发时由 vite dev 提供，生产用 `npm run build` 产物 |
 | 数据库 | SQLite（单文件 data/knowledge.db，WAL 模式） | FTS5 全文索引（unicode61 + LIKE 回退，见 §6） |
 | 附件目录 | data/uploads/ | 原图/音频等二进制，服务端生成安全文件名 |

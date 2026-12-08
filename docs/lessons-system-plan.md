@@ -32,7 +32,7 @@
 | ❌ 不许新建数据库表 | 同上，没有迁移机制 |
 | ❌ tag 的值里不许出现英文逗号 `,` | tags 在库里是逗号拼接存储的（见 `app/utils.py: parse_tags`），值里含逗号会被静默拆成两个 tag。已经踩过一次 |
 | ❌ 不许引入任何新的第三方依赖 | 见 `CLAUDE.md` 禁止事项 |
-| ❌ 不许用 `X \| Y` 类型语法、不许用 `match` 语句 | 本项目跑 Python 3.9，只能用 `Optional[X]` / `List[X]` |
+| ❌ 不许用 `X \| Y` 类型语法、不许用 `match` 语句 | 本项目跑 Python 3.8.10，只能用 `Optional[X]` / `List[X]` |
 | ❌ 不许在仓库里写入任何密钥 | 本仓库是 GitHub public |
 
 **教训存在哪**：仍然存进现有的 `knowledge_items` 表，`type` 用 `'project_note'`，
@@ -101,7 +101,7 @@
 
 **新建** `scripts/machine_id.py`：
 
-- 零第三方依赖，Python 3.9 兼容
+- 零第三方依赖，Python 3.8.10 兼容
 - 读 `~/.claude/machine-id`；不存在则用 `uuid.uuid4().hex` 生成并写入（`chmod 600`）
 - 打印一行：`<hostname>/<uuid前6位>`，例如 `X99/a3f2c1`
 - 为什么不只用 hostname：hostname 会重名、会被改，uuid 才稳定唯一；两个都要，hostname 给人看

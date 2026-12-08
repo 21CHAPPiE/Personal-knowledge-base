@@ -14,7 +14,7 @@
 
 ## 架构
 
-- **Backend**：Python 3.9 + FastAPI + SQLite（WAL，FTS5 全文搜索）。单进程单库，无 ORM、无 Redis、无 Celery。
+- **Backend**：Python 3.8.10 + FastAPI + SQLite（WAL，FTS5 全文搜索）。单进程单库，无 ORM、无 Redis、无 Celery。
 - **Frontend**：Vue 3 + TypeScript + Vite，PWA（静态 manifest + 手写 service worker）。开发模式由 Vite 代理 `/api`、`/uploads`、`/health` 到 127.0.0.1:8000。
 - **MCP**：`mcp/kb_mcp_server.py`，零第三方依赖的 stdio JSON-RPC 2.0（newline-delimited）server。只调 REST，不直连数据库（单一事实源）。
 - **LLM/STT/Embedding/Rerank**：Provider 抽象（`backend/app/providers/`），env 驱动工厂，未配置时 Noop 降级（诚实的截断摘要 / 空 tags / None transcript / 教训检索退回纯关键词），绝不伪装。
@@ -77,7 +77,7 @@ data/               knowledge.db + uploads/ + access.jsonl（.gitignore，整体
 ## 开发命令
 
 ```bash
-# 后端（Python 3.9，anaconda 环境）
+# 后端（Python 3.8.10，backend/.venv）
 cd backend && python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
 # 前端
 cd frontend && npm install && npm run dev   # http://127.0.0.1:5173
@@ -121,7 +121,7 @@ scripts：`KB_BASE_URL`/`KB_API_TOKEN`（`e2e_verify.py` 只读 `KB_BASE_URL`）
 
 ## 编码规范
 
-- Python 3.9：用 `Optional[X]`/`List[X]`，不用 `X | Y`；不用 match
+- Python 3.8.10：用 `Optional[X]`/`List[X]`，不用 `X | Y`，也不用 `list[str]`/`dict[str, int]` 这类内置泛型（3.9 才支持）；不用 match
 - 每个请求一个 sqlite 连接（FastAPI 依赖注入），`PRAGMA foreign_keys=ON`，WAL
 - 服务层返回 dict 由 API 层序列化；内部组合查询用 `*_rows`（原始 Row）避免双重序列化
 - 附件：uuid4().hex[:12]+扩展名存储名、扩展名白名单、魔数识别 MIME、`resolve()`+前缀检查防穿越
@@ -133,7 +133,7 @@ scripts：`KB_BASE_URL`/`KB_API_TOKEN`（`e2e_verify.py` 只读 `KB_BASE_URL`）
 
 ## 禁止事项
 
-- 不引：Kubernetes / Redis / Celery / Kafka / Elasticsearch / 独立向量库 / 微服务 / RBAC / ORM（SQLAlchemy 等）/ 官方 `mcp` 包（要求 Python 3.10+，我们在 3.9）
+- 不引：Kubernetes / Redis / Celery / Kafka / Elasticsearch / 独立向量库 / 微服务 / RBAC / ORM（SQLAlchemy 等）/ 官方 `mcp` 包（要求 Python 3.10+，我们在 3.8.10）
 - 不让 LLM 成为硬依赖：任何 LLM 路径必须有 Noop/fallback
 - 不在仓库里放：API key、`data/`、`node_modules/`、`venv/`、`frontend/dist/`、`backend/.testtmp/`、`*.log`
 - 不让 MCP 直连 DB：一切走 REST

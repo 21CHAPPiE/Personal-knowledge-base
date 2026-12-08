@@ -7,12 +7,12 @@
 - **Coding Agent**（Claude Code / Codex）：通过 MCP，或仓库里的 `kb` Skill（`skills/kb/SKILL.md`，装到 Skill 目录后自动发现，无需注册，见下文），搜索知识、写入知识、获取/追加项目上下文、查/写踩坑教训
 - **LLM 增强（可选）**：配置 Qwen（OpenAI-compatible API）后可生成摘要、推荐 tags；配置 Embedding/Rerank 后教训检索可走语义匹配；不配置时系统完全可用
 
-技术栈：Python 3.9 + FastAPI + SQLite(FTS5) + 附件目录 / Vue 3 + TypeScript + Vite(PWA) / 零依赖 MCP server。
+技术栈：Python 3.8.10 + FastAPI + SQLite(FTS5) + 附件目录 / Vue 3 + TypeScript + Vite(PWA) / 零依赖 MCP server。
 架构细节见 [docs/architecture.md](docs/architecture.md)，API 文档见 [docs/api.md](docs/api.md)，后续开发指引见 [CLAUDE.md](CLAUDE.md)。
 
 ## 快速开始（新机器）
 
-要求：Python 3.9+、Node 18+。
+要求：Python 3.8.10（当前实际运行版本，`backend/.venv` 基于系统 `/usr/bin/python3`）、Node 18+。
 
 ```bash
 # 1. 后端

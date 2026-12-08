@@ -6,7 +6,7 @@
 ## 项目约定
 
 动手改代码前先读 [`CLAUDE.md`](CLAUDE.md)——架构、编码规范、禁止事项都在那里。
-几条最容易踩的：Python 3.9（不能用 `X | Y` 类型语法）、不引 ORM 和任何需要单独运行的
+几条最容易踩的：Python 3.8.10（不能用 `X | Y` 类型语法，也不能用 `list[str]` 这类内置泛型）、不引 ORM 和任何需要单独运行的
 服务、tag 值里不能含英文逗号、`POST /api/knowledge` 是 multipart 不是 JSON。
 
 ## 禁止事项
