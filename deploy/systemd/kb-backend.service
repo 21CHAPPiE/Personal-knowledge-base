@@ -1,0 +1,20 @@
+# 知识库后端，只监听本机：外部访问一律经反向代理（deploy/https/Caddyfile）或本机 Vite 代理。
+# <服务账户>、<服务账户家目录> 是占位符，安装前替换成实际值（见 deploy/https/README.md）。
+# 安装：sudo cp kb-backend.service /etc/systemd/system/ && sudo systemctl daemon-reload
+#       sudo systemctl enable --now kb-backend
+[Unit]
+Description=Personal Knowledge Base backend
+After=network.target
+
+[Service]
+Type=simple
+User=<服务账户>
+WorkingDirectory=<服务账户家目录>/Personal-knowledge-base/backend
+# 与 scripts/ 读取的是同一个文件，格式为每行 KEY=VALUE
+EnvironmentFile=<服务账户家目录>/.kb_backend.env
+ExecStart=<服务账户家目录>/Personal-knowledge-base/backend/.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target

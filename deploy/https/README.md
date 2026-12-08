@@ -20,7 +20,7 @@ iPhone/电脑 ──HTTPS──▶ 中转机:8443 (frps，只转发) ──frp(T
    bash deploy/https/issue_cert.sh
    ```
 4. **前端构建**：`cd frontend && npm ci && npm run build`，把 `frontend/dist` 放到 Caddyfile 里的 `KB_FRONTEND_DIST` 路径（或改这个变量指向它）。以后前端有改动都要重新 build。
-5. **后端只监听本机**：用 `pkb-backend.service`（改好 User/路径后）`systemctl enable --now pkb-backend`。确认 `ss -ltnp | grep 8000` 显示 `127.0.0.1:8000`。
+5. **后端只监听本机**：用 `deploy/systemd/kb-backend.service`（替换好 `<服务账户>`、`<服务账户家目录>` 后）`sudo cp` 到 `/etc/systemd/system/`，`sudo systemctl daemon-reload && sudo systemctl enable --now kb-backend`。确认 `ss -ltnp | grep 8000` 显示 `127.0.0.1:8000`。
 6. **Caddy 配置**：
    ```bash
    sudo cp deploy/https/Caddyfile /etc/caddy/Caddyfile

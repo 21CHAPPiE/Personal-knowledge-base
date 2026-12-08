@@ -45,7 +45,7 @@ Windows 下也可用 `scripts/dev.ps1` 一键启动前后端，Linux/macOS 用 `
   set -a; . ~/.kb_backend.env; set +a   # 文件是每行 KEY=VALUE
   scripts/dev.sh
   ```
-- **systemd 常驻**：`deploy/https/pkb-backend.service`（以及本机旧的 `deploy/systemd/kb-backend.service`）用
+- **systemd 常驻**：`deploy/systemd/kb-backend.service` 用
   `EnvironmentFile=<服务账户家目录>/.kb_backend.env` 注入，格式同为每行 `KEY=VALUE`。
 - **`scripts/` 下直连模型的抽取脚本**（`kb_unpack.py`、`kb_causality.py`、`kb_relations.py`、`kb_book_extract*.py`）
   按「进程环境 → `~/.kb_backend.env` → `~/.claude/kb-credentials`」的顺序自己取 `KB_*` 和 `QWEN_*`，
@@ -169,7 +169,7 @@ irm <你的知识库地址>/api/skill/install.ps1 | iex
 ## 部署（HTTPS）
 
 **当前状态：正在切换到 HTTPS。** 旧入口是 frp 把 Vite 开发服务器（5173）/ 后端（8000）以明文 HTTP
-暴露到公网（本机的 `deploy/systemd/kb-frontend.service`、`kb-backend.service` 都监听 `0.0.0.0`）；
+暴露到公网（迁移前在跑的旧单元里，Vite 和后端都监听 `0.0.0.0`）；
 新方案的部署文件已在 [`deploy/https/`](deploy/https/README.md)，待上线。
 
 新方案的结构：
@@ -184,7 +184,9 @@ irm <你的知识库地址>/api/skill/install.ps1 | iex
   acme.sh 自带的每日 cron 自动续期并 `systemctl reload-or-restart caddy`。
 - **前端用 build 产物**：`cd frontend && npm ci && npm run build`，Caddy 直接托管 `frontend/dist`，
   不再把 Vite 开发服务器暴露到公网；前端有改动要重新 build。
-- **后端只监听本机**：`deploy/https/pkb-backend.service` 以 `--host 127.0.0.1` 启动，外部只能经 Caddy 访问。
+- **后端只监听本机**：`deploy/systemd/kb-backend.service` 以 `--host 127.0.0.1` 启动，外部只能经 Caddy（或本机 Vite 代理）访问。
+- **服务定义只有一份**：`deploy/systemd/` 下 6 个单元（后端、Vite、embed、rerank、夜间维护及其 timer），其中 `<服务账户>`、
+  `<服务账户家目录>` 是占位符，安装前替换。Vite 单元在 HTTPS 上线后下线。
 - 用 8443 而不是 443 的原因、iPhone 主屏幕图标要重新添加、上线后下线旧的 5173/8000 入口等步骤，
   见 [`deploy/https/README.md`](deploy/https/README.md)。
 

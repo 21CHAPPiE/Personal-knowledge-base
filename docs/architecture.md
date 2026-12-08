@@ -21,7 +21,7 @@
 
 部署形态：单机 `backend` 监听 8000，`frontend` 开发时 5173 并代理 /api、/uploads、/health 到 backend。backend 本身不托管前端构建产物（`main.py` 只挂载 `/uploads`）。
 
-公网访问**正在切换到 HTTPS**。旧入口：frp 把 Vite 开发服务器（5173）/ backend（8000）以明文 HTTP 暴露到公网（本机 `deploy/systemd/kb-frontend.service`、`kb-backend.service` 监听 `0.0.0.0`）。新方案（`deploy/https/`，文件已就绪、待上线）：
+公网访问**正在切换到 HTTPS**。旧入口：frp 把 Vite 开发服务器（5173）/ backend（8000）以明文 HTTP 暴露到公网（迁移前在跑的旧单元里，Vite 和 backend 都监听 `0.0.0.0`）。新方案（`deploy/https/`，文件已就绪、待上线）：
 
 ```
 浏览器 ──HTTPS──▶ 中转机:8443 (frps，tcp 直通) ──frp──▶ 本地 Caddy:8443（终止 TLS）──▶ 127.0.0.1:8000 backend
@@ -31,7 +31,7 @@
 - TLS 在本地服务器的 Caddy 终止，frp 用 `type = "tcp"` 原样转发加密字节，公网中转机看不到内容和 token。
 - 证书由 `deploy/https/issue_cert.sh` 用 acme.sh 走 DNS-01 申请 Let's Encrypt，acme.sh 的每日 cron 自动续期并重载 Caddy。
 - Caddy 把 `/api/*`、`/uploads/*`、`/health` 反代到 `127.0.0.1:8000`，其余路径托管 `npm run build` 产物（`try_files {path} /index.html` 支持 SPA 路由）；不再把 Vite 开发服务器暴露到公网。
-- backend 由 `deploy/https/pkb-backend.service` 以 `--host 127.0.0.1` 启动，外部只能经 Caddy 访问。
+- backend 由 `deploy/systemd/kb-backend.service` 以 `--host 127.0.0.1` 启动，外部只能经 Caddy（或本机 Vite 代理）访问。
 - 具体步骤见 `deploy/https/README.md`。
 
 ## 2. 数据模型
@@ -169,11 +169,10 @@ Personal-knowledge-base/
 │   │   ├── Caddyfile                  # 本地 Caddy：终止 TLS，反代 /api /uploads /health，托管 frontend/dist
 │   │   ├── issue_cert.sh              # acme.sh DNS-01 申请 Let's Encrypt 证书并装好自动续期
 │   │   ├── frpc-kb-https.toml         # 追加到 frpc.toml 的 tcp 直通 proxy（8443）
-│   │   ├── pkb-backend.service        # backend systemd 单元，只监听 127.0.0.1，EnvironmentFile=~/.kb_backend.env
 │   │   └── README.md                  # 上线步骤
-│   └── systemd/                       # 本机当前在用的旧单元（未纳入 git）
-│       ├── kb-backend.service         # backend，监听 0.0.0.0:8000，EnvironmentFile=~/.kb_backend.env
-│       ├── kb-frontend.service        # Vite 开发服务器，监听 0.0.0.0:5173
+│   └── systemd/                       # 唯一的服务定义（<服务账户>、<服务账户家目录> 为占位符，安装前替换）
+│       ├── kb-backend.service         # backend，只监听 127.0.0.1:8000，EnvironmentFile=<服务账户家目录>/.kb_backend.env
+│       ├── kb-frontend.service        # Vite 开发服务器，监听 0.0.0.0:5173（临时，HTTPS 上线后下线）
 │       ├── kb-embed.service           # llama-server bge-m3 向量服务（127.0.0.1:18090）
 │       ├── kb-rerank.service          # llama-server bge-reranker-v2-m3 精排服务（127.0.0.1:18092）
 │       └── kb-maintenance.service/.timer  # 每晚 03:17 跑 scripts/kb_maintenance.py
@@ -233,7 +232,7 @@ Claude Code / Codex
 - 上传限制：默认 10MB/文件；原始文件名只做元数据展示（清洗控制字符），服务端文件名才是存储依据。
 - SQLite：WAL（并发读）、`foreign_keys=ON`、每请求独立连接、`row_factory=Row`。
 - 跨平台路径全部 `pathlib`/`os.path`，不硬编码分隔符；UTF-8 显式编码（含 Windows 控制台输出）。
-- 密钥只存在于进程环境：`config.py` 只读环境变量，**不读 `.env` 文件**。前台启动和 `scripts/dev.sh` / `dev.ps1` 继承启动 shell 的环境（dev 脚本不加载任何文件，可先 `set -a; . ~/.kb_backend.env; set +a`）；systemd 单元（`deploy/https/pkb-backend.service`、本机 `deploy/systemd/kb-backend.service`）用 `EnvironmentFile=<服务账户家目录>/.kb_backend.env`；`scripts/` 下直连模型的抽取脚本按「进程环境 → `~/.kb_backend.env` → `~/.claude/kb-credentials`」取值。`.env.example` 只是变量清单；`.env` 仍在 .gitignore 里，`~/.kb_backend.env` 在仓库外。
+- 密钥只存在于进程环境：`config.py` 只读环境变量，**不读 `.env` 文件**。前台启动和 `scripts/dev.sh` / `dev.ps1` 继承启动 shell 的环境（dev 脚本不加载任何文件，可先 `set -a; . ~/.kb_backend.env; set +a`）；systemd 单元（`deploy/systemd/kb-backend.service`）用 `EnvironmentFile=<服务账户家目录>/.kb_backend.env`；`scripts/` 下直连模型的抽取脚本按「进程环境 → `~/.kb_backend.env` → `~/.claude/kb-credentials`」取值。`.env.example` 只是变量清单；`.env` 仍在 .gitignore 里，`~/.kb_backend.env` 在仓库外。
 
 ## 10. 测试策略
 

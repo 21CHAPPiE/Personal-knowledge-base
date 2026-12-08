@@ -1,0 +1,10 @@
+# 安装方式同其他单元；本文件没有需要替换的占位符。
+[Unit]
+Description=Run knowledge base maintenance nightly at 03:17
+
+[Timer]
+OnCalendar=*-*-* 03:17:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

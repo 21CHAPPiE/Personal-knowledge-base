@@ -1,0 +1,13 @@
+# <服务账户>、<服务账户家目录> 是占位符，安装前替换成实际值（见 deploy/https/README.md）。
+[Unit]
+Description=Personal Knowledge Base nightly maintenance
+After=network.target kb-backend.service
+
+[Service]
+Type=oneshot
+User=<服务账户>
+WorkingDirectory=<服务账户家目录>/Personal-knowledge-base
+Environment=http_proxy=
+Environment=https_proxy=
+Environment=all_proxy=
+ExecStart=/usr/bin/python3 <服务账户家目录>/Personal-knowledge-base/scripts/kb_maintenance.py

@@ -51,11 +51,10 @@ scripts/            dev.sh / dev.ps1           一键起前后端（开发模式
 deploy/https/       Caddyfile                  本地 Caddy：终止 TLS，/api /uploads /health 反代 127.0.0.1:8000，其余托管 frontend/dist
                     issue_cert.sh              acme.sh DNS-01 申请 Let's Encrypt 证书并装好自动续期
                     frpc-kb-https.toml         追加到 frpc.toml 的 tcp 直通 proxy（8443）
-                    pkb-backend.service        后端 systemd 单元，只监听 127.0.0.1，EnvironmentFile=~/.kb_backend.env
                     README.md                  HTTPS 上线步骤
-deploy/systemd/     （本机当前在用的旧单元，未纳入 git）
-                    kb-backend.service         后端，监听 0.0.0.0:8000，EnvironmentFile=~/.kb_backend.env
-                    kb-frontend.service        Vite 开发服务器，监听 0.0.0.0:5173
+deploy/systemd/     唯一的服务定义；<服务账户>、<服务账户家目录> 为占位符，安装前替换
+                    kb-backend.service         后端，只监听 127.0.0.1:8000，EnvironmentFile=<服务账户家目录>/.kb_backend.env
+                    kb-frontend.service        Vite 开发服务器，监听 0.0.0.0:5173（临时，HTTPS 上线后下线）
                     kb-embed.service           llama-server bge-m3 向量服务（127.0.0.1:18090）
                     kb-rerank.service          llama-server bge-reranker-v2-m3 精排服务（127.0.0.1:18092）
                     kb-maintenance.service/.timer  每晚 03:17 跑 scripts/kb_maintenance.py
@@ -156,7 +155,7 @@ claude mcp add kb -- python D:/aaa_hydro/Personal-knowledge-base/mcp/kb_mcp_serv
 - 后端全部 API：项目 CRUD、知识 CRUD（含 multipart 附件）、FTS5+LIKE 中文搜索、项目上下文/追加、教训匹配（关键词 → 向量 → 精排）、提案审核与审核标准、访问日志、Skill 安装脚本分发、LLM 摘要/tag 建议/逻辑分组/模式抽象与匹配/区分度检查（含 fallback 与 502 语义）、stats、health
 - 前端 PWA：Dashboard、知识列表/详情/新建（文本/截图/语音三模式）、项目列表/详情（含上下文视图与时间线）、搜索、图谱、待审、访问日志；`vue-tsc` 与 `vite build` 通过
 - 返回导航修复：独立 PWA 下子页面有返回按钮；搜索页与知识列表保留筛选、结果和滚动位置；新建后与删除后不留多余历史
-- HTTPS 部署文件：`deploy/https/`（acme.sh 自动续期证书 + Caddy 终止 TLS + frp tcp 直通 + 后端只监听本机的 systemd 单元）
+- HTTPS 部署文件：`deploy/https/`（acme.sh 自动续期证书 + Caddy 终止 TLS + frp tcp 直通；后端只监听本机的单元在 `deploy/systemd/`）
 - MCP：8 工具，零依赖 stdio；真实子进程往返验证通过（含中文+tags、按名/按 id 解析项目）
 - 测试：125 项后端 pytest 全过（2026-12-07 复核）；`scripts/e2e_verify.py` 13 项真实 HTTP 检查全过（2026-12-07 对临时数据目录的独立实例复核，未写正式库）
 - 集成验证（真实启动）：/health、项目创建、知识写入、附件字节往返、中英文搜索、项目上下文、前端页面/代理/PWA 资源/SPA 路由均实测通过

@@ -1,0 +1,15 @@
+# <服务账户>、<服务账户家目录> 是占位符，安装前替换成实际值（见 deploy/https/README.md）。
+[Unit]
+Description=bge-m3 embedding server (CPU) for Personal Knowledge Base
+After=network.target
+
+[Service]
+Type=simple
+User=<服务账户>
+Environment=CUDA_VISIBLE_DEVICES=
+ExecStart=<服务账户家目录>/llama.cpp/build/bin/llama-server -m <服务账户家目录>/bge-m3/bge-m3-FP16.gguf --embeddings --pooling cls -c 8192 -ngl 0 --host 127.0.0.1 --port 18090
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target

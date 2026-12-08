@@ -1,0 +1,15 @@
+# <服务账户>、<服务账户家目录> 是占位符，安装前替换成实际值（见 deploy/https/README.md）。
+[Unit]
+Description=bge-reranker-v2-m3 cross-encoder (CPU) for Personal Knowledge Base
+After=network.target
+
+[Service]
+Type=simple
+User=<服务账户>
+Environment=CUDA_VISIBLE_DEVICES=
+ExecStart=<服务账户家目录>/llama.cpp/build/bin/llama-server -m <服务账户家目录>/embed-models/bge-reranker-v2-m3-FP16.gguf --reranking -c 8192 -t 32 --host 127.0.0.1 --port 18092
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target
