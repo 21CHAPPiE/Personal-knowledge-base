@@ -115,7 +115,7 @@ backend（`backend/app/config.py`、`app/services/lesson_service.py`）：
 
 MCP server（`mcp/kb_mcp_server.py`）：`KB_BASE_URL`（默认 http://127.0.0.1:8000）、`KB_API_TOKEN`（默认空）、`KB_AGENT`（X-KB-Agent 头，默认 `mcp`）、`KB_MACHINE`（X-KB-Machine 头，默认空）。
 
-scripts：`KB_BASE_URL`/`KB_API_TOKEN`（`e2e_verify.py` 只读 `KB_BASE_URL`）；抽取脚本另读 `QWEN_BASE_URL`/`QWEN_API_KEY`/`QWEN_MODEL`；`kb_shell_hook.sh` 读 `KB_HOOK`（`off` 关闭，默认 on）。
+scripts：`KB_BASE_URL`/`KB_API_TOKEN`（`e2e_verify.py` 的 `KB_BASE_URL` 只读环境变量，`KB_API_TOKEN` 按 环境 → `~/.kb_backend.env` → `~/.claude/kb-credentials` 取）；抽取脚本另读 `QWEN_BASE_URL`/`QWEN_API_KEY`/`QWEN_MODEL`；`kb_shell_hook.sh` 读 `KB_HOOK`（`off` 关闭，默认 on）。
 
 配置在**每次调用时读取**（Settings 工厂，无模块级单例），测试可直接 monkeypatch 环境变量。
 

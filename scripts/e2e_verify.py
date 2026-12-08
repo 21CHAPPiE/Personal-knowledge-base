@@ -8,6 +8,15 @@ Zero third-party dependencies. Exit code 0 = all checks passed.
 Usage:
     python -m uvicorn app.main:app --port 8000   # terminal 1
     python scripts/e2e_verify.py                 # terminal 2
+
+KB_BASE_URL comes from the environment only. KB_API_TOKEN is looked up in the
+environment, then ~/.kb_backend.env, then ~/.claude/kb-credentials; when one
+is found every request carries it as a Bearer token. The token itself is never
+printed — only which source it came from.
+
+Note: this writes real projects and items into whatever backend it targets.
+Point KB_BASE_URL at a throwaway instance (its own KB_DATA_DIR) rather than
+the knowledge base you actually use.
 """
 
 import io
@@ -23,6 +32,40 @@ import zlib
 BASE = os.environ.get("KB_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
 CHECKS = []
 
+TOKEN_FILES = ("~/.kb_backend.env", "~/.claude/kb-credentials")
+
+
+def _read_env_file(path: str) -> dict:
+    values = {}
+    try:
+        for line in open(path, encoding="utf-8"):
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                key, value = line.split("=", 1)
+                values[key.strip()] = value.strip()
+    except OSError:
+        pass
+    return values
+
+
+def resolve_token() -> tuple:
+    """(token, where it came from). Empty token means no auth header."""
+    token = os.environ.get("KB_API_TOKEN", "").strip()
+    if token:
+        return token, "环境变量 KB_API_TOKEN"
+    for label in TOKEN_FILES:
+        token = _read_env_file(os.path.expanduser(label)).get("KB_API_TOKEN", "").strip()
+        if token:
+            return token, label
+    return "", ""
+
+
+TOKEN, TOKEN_SOURCE = resolve_token()
+
+
+def auth_headers() -> dict:
+    return {"Authorization": f"Bearer {TOKEN}"} if TOKEN else {}
+
 # BASE is always this machine's own backend — never route it through a system
 # proxy (see mcp/kb_mcp_server.py for the incident this fixes).
 _opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -35,7 +78,7 @@ def check(name: str, ok: bool, detail: str = ""):
 
 
 def http(method: str, path: str, json_body=None, data=None, headers=None) -> tuple:
-    req = urllib.request.Request(BASE + path, method=method, headers=headers or {})
+    req = urllib.request.Request(BASE + path, method=method, headers={**auth_headers(), **(headers or {})})
     if json_body is not None:
         data = json.dumps(json_body).encode("utf-8")
         req.add_header("Content-Type", "application/json")
@@ -78,7 +121,7 @@ def upload_multipart(path: str, fields: list, file_field=None) -> tuple:
     out.write(f"--{boundary}--\r\n".encode("utf-8"))
     req = urllib.request.Request(
         BASE + path, data=out.getvalue(), method="POST",
-        headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
+        headers={**auth_headers(), "Content-Type": f"multipart/form-data; boundary={boundary}"},
     )
     with _opener.open(req, timeout=30) as resp:
         return resp.status, json.loads(resp.read().decode("utf-8"))
@@ -86,11 +129,23 @@ def upload_multipart(path: str, fields: list, file_field=None) -> tuple:
 
 def main() -> int:
     print(f"e2e verify against {BASE}")
+    print(f"auth: {'token from ' + TOKEN_SOURCE if TOKEN else 'none (no KB_API_TOKEN found)'}")
 
     # 1. health
     status, body = http("GET", "/health")
     check("health", status == 200 and body.get("status") == "ok" and body.get("db") == "ok",
           json.dumps(body, ensure_ascii=False))
+
+    # /health is open even with auth on, so probe an authenticated route
+    # before running checks that would each fail the same way.
+    status, _ = http("GET", "/api/stats")
+    if status == 401:
+        check("auth accepted", False,
+              "401 — backend requires KB_API_TOKEN; set it in the environment, "
+              "~/.kb_backend.env or ~/.claude/kb-credentials" if not TOKEN
+              else "401 — the KB_API_TOKEN found in " + TOKEN_SOURCE + " was rejected")
+        print(f"\n{len(CHECKS) - 1}/{len(CHECKS)} checks passed")
+        return 1
 
     # 2. create project
     status, project = http("POST", "/api/projects", json_body={"name": "E2E 集成项目", "description": "自动验证"})
@@ -123,7 +178,8 @@ def main() -> int:
           json.dumps(atts, ensure_ascii=False))
     if atts:
         att = atts[0]
-        with _opener.open(BASE + att["url"], timeout=30) as resp:
+        req = urllib.request.Request(BASE + att["url"], headers=auth_headers())
+        with _opener.open(req, timeout=30) as resp:
             blob = resp.read()
         check("attachment bytes round-trip", blob == png_bytes())
 
