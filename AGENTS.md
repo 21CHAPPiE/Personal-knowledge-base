@@ -9,6 +9,16 @@
 几条最容易踩的：Python 3.9（不能用 `X | Y` 类型语法）、不引 ORM 和任何需要单独运行的
 服务、tag 值里不能含英文逗号、`POST /api/knowledge` 是 multipart 不是 JSON。
 
+## 禁止事项
+
+完整清单见 [`CLAUDE.md`](CLAUDE.md)「禁止事项」，这里重复与凭证有关的一条：
+
+- coding agent 不得读取、打印或提交 `.env`、`~/.kb_backend.env`、`~/.claude/kb-credentials`
+  的内容：需要凭证时在同一条 shell 命令里加载为变量直接使用（如
+  `. ~/.claude/kb-credentials && curl ...`），不要 cat/读取这些文件，不要 echo 变量值；调接口时
+  不要用 `curl -v`、`set -x` 等会把 `Authorization` 头打印出来的调试方式；首次配置优先让用户在
+  自己的终端运行 `scripts/install_kb_skill.*` 输入，而不是在对话里报出 token。
+
 ## 这个知识库怎么用
 
 它是一个 REST API（完整参考见 [`docs/api.md`](docs/api.md)），有两种接入方式：
@@ -23,13 +33,14 @@
 
 **Codex 一键接入 MCP。** 用户说"帮我把知识库接上"这类话时，走这个流程：
 
-1. 先按方式二（下面）读/问出 `KB_BASE_URL` 和 `KB_API_TOKEN`。
-2. 自己执行注册命令（`<repo>` 换成这个仓库的绝对路径）：
+1. 先按方式二（下面）确认 `~/.claude/kb-credentials` 存在（不存在就请用户在终端跑安装脚本）。
+2. 自己执行注册命令（`<repo>` 换成这个仓库的绝对路径）。凭证在同一条命令里从文件加载，
+   不要把值抄进命令行：
    ```bash
-   codex mcp add kb --command python --args <repo>/mcp/kb_mcp_server.py \
-     --env KB_BASE_URL=<value> --env KB_API_TOKEN=<value>
+   . ~/.claude/kb-credentials && codex mcp add kb --command python --args <repo>/mcp/kb_mcp_server.py \
+     --env KB_BASE_URL="$KB_BASE_URL" ${KB_API_TOKEN:+--env KB_API_TOKEN="$KB_API_TOKEN"}
    ```
-   `KB_API_TOKEN` 为空时把 `--env KB_API_TOKEN=...` 这段整个省略，不要传空字符串。
+   `${KB_API_TOKEN:+...}` 让 token 为空时整段省略，不会传空字符串。
 3. 明确告诉用户：**这一步注册完，工具要等下一次新会话才能真正调用**（跟 Claude Code
    的 Skill 一样，当前会话看不到刚注册的东西）。当前这一轮如果用户马上要用，先用
    方式二的 REST 调用把事情做完，MCP 留到下次会话验证。
@@ -43,8 +54,11 @@
 
 **方式二：直接 curl 调 REST。** 不依赖 MCP 是否注册，做法和参数见
 [`skills/kb/SKILL.md`](skills/kb/SKILL.md)——那份文档虽然是 Claude Code 的 skill 格式，
-但正文就是纯粹的接口用法，对任何 agent 都适用，直接读即可。凭证从
-`~/.claude/kb-credentials` 读（`KEY=VALUE` 格式，仓库外），没有就在对话里问用户要一次
+但正文就是纯粹的接口用法，对任何 agent 都适用，直接读即可。凭证在
+`~/.claude/kb-credentials`（`KEY=VALUE` 格式，仓库外），每条命令开头用
+`. ~/.claude/kb-credentials &&` 加载成变量再调 curl，不要把文件内容读进对话。文件不存在时，
+先请用户在自己的终端跑安装脚本（`bash <(curl -fsSL <KB_BASE_URL>/api/skill/install.sh)`，
+Windows 用 `irm <KB_BASE_URL>/api/skill/install.ps1 | iex`）输入；用户没法跑脚本时才在对话里问
 并写进去。**绝不要把 token 写进仓库里的任何文件——这个仓库是 GitHub public 的。**
 
 ## 教训机制：动手前查，解决后写

@@ -12,35 +12,53 @@ REST wrapper.
 
 ## Step 0 — get connection info (do this first, every time)
 
-Read `~/.claude/kb-credentials` — a file in the user's home directory,
-**outside this repo**. Never create or look for a credentials file inside the
-project itself; this repo is public on GitHub and anything committed there is
-permanent. Format is plain `KEY=VALUE` lines, e.g.:
+Connection info lives in `~/.claude/kb-credentials` — a file in the user's
+home directory, **outside this repo**. Never create or look for a credentials
+file inside the project itself; this repo is public on GitHub and anything
+committed there is permanent. Format is plain `KEY=VALUE` lines
+(`KB_BASE_URL=...`, `KB_API_TOKEN=...`).
 
-```
-KB_BASE_URL=http://127.0.0.1:8000
-KB_API_TOKEN=some-token
+**Load it in the shell; never read its contents into the conversation.** Do
+not `cat` it, open it with a file-reading tool, or `echo` the variables. Each
+command runs in a fresh shell, so start every command that talks to the KB
+with:
+
+```bash
+. ~/.claude/kb-credentials && <the curl command>
 ```
 
-- If the file exists, read both values from it. `KB_API_TOKEN` may be blank or
-  absent if that backend has no token configured — that's normal, not an error.
-- If the file does not exist, ask the user in the conversation:
-  "知识库的 KB_BASE_URL 是什么？（不填默认 http://127.0.0.1:8000）" and
-  "有没有 KB_API_TOKEN？（后端没配置鉴权可以留空）". Then write both values to
-  `~/.claude/kb-credentials` and `chmod 600` it, so future sessions don't have
-  to ask again.
-- Never print the token back into the conversation once stored, and never
-  write it anywhere under the project directory.
+and refer to the values only as `$KB_BASE_URL` / `$KB_API_TOKEN`. Likewise
+never use `curl -v`, `--trace`, `set -x` or similar debugging that prints the
+`Authorization` header. (The same rule covers `.env` and `~/.kb_backend.env`.)
+
+- Check it exists with `test -f ~/.claude/kb-credentials && echo yes || echo no`
+  — that reveals nothing about its contents. `KB_API_TOKEN` may be blank if that
+  backend has no token configured — that's normal, not an error.
+- If the file does not exist, ask the user to set it up **in their own
+  terminal**, so the token never passes through the conversation:
+  `bash <(curl -fsSL <KB_BASE_URL>/api/skill/install.sh)` on Linux/macOS, or
+  `irm <KB_BASE_URL>/api/skill/install.ps1 | iex` in Windows PowerShell (the
+  installer prompts for both values, writes the file with `chmod 600`, and
+  installs this skill at user scope). Use `bash <(...)`, not `curl ... | bash`
+  — piped into bash, the installer's prompts read the script itself instead
+  of the keyboard. Only if the user cannot run it, ask in the conversation
+  ("知识库的 KB_BASE_URL 是什么？（不填默认 http://127.0.0.1:8000）" and
+  "有没有 KB_API_TOKEN？（后端没配置鉴权可以留空）"), write both values to
+  `~/.claude/kb-credentials` and `chmod 600` it.
+- Never print the token back into the conversation, and never write it
+  anywhere under the project directory.
 
 Every call below targets `$KB_BASE_URL<path>`. When `KB_API_TOKEN` is
 non-empty, add header `Authorization: Bearer $KB_API_TOKEN` — the backend
-rejects everything except `/health` with 401 once it has a token configured.
+rejects everything except `/health` and the two `/api/skill/install.*`
+scripts with 401 once it has a token configured. Every example below already
+carries the `. ~/.claude/kb-credentials &&` prefix — keep it.
 
 **Then self-check once** (only right after resolving credentials for the
 first time in a session — not before every call, that's wasted round trips):
 
 ```bash
-curl -s -m 5 --noproxy '*' "$KB_BASE_URL/health"
+. ~/.claude/kb-credentials && curl -s -m 5 --noproxy '*' "$KB_BASE_URL/health"
 ```
 
 **Every curl call in this document, including the one above, carries
@@ -58,7 +76,8 @@ off — cheaper than detecting the symptom and reacting to it.
   is good, tell the user in one line ("知识库连接成功，可以搜索/新增/更新知识、
   查项目进度了") and move on to whatever they asked for.
 - `401` → the token is wrong or stale. Don't guess or retry silently: delete
-  `~/.claude/kb-credentials` and re-ask the user for both values.
+  `~/.claude/kb-credentials` and ask the user to re-run the installer in their
+  terminal (see above).
 - Connection refused / timeout even with `--noproxy '*'` already on → the
   backend genuinely isn't running, or `KB_BASE_URL` is wrong. Say so plainly
   rather than reporting a generic failure — the message should let the user
@@ -73,12 +92,12 @@ keep using `-F`.
 
 ## Search
 
-`GET /api/search?q=<query>&project_id=&type=&limit=` (`q` required, rest optional).
+`GET /api/search?q=<query>&project_id=&type=&tag=&limit=&offset=` (`q` required, rest optional).
 
 ## Get one item / recent items
 
 - `GET /api/knowledge/<id>`
-- `GET /api/knowledge/recent?limit=<n>` (default 10)
+- `GET /api/knowledge/recent?limit=<n>` (default 20, max 100)
 
 ## Add a knowledge item
 
@@ -90,7 +109,7 @@ this endpoint is multipart-only because it also accepts a file. Fields:
 anything this skill writes).
 
 ```bash
-curl -s --noproxy '*' -X POST "$KB_BASE_URL/api/knowledge" \
+. ~/.claude/kb-credentials && curl -s --noproxy '*' -X POST "$KB_BASE_URL/api/knowledge" \
   -H "Authorization: Bearer $KB_API_TOKEN" \
   --form-string "title=..." --form-string "content=..." --form-string "type=text" \
   --form-string "tags=tag-one" --form-string "tags=tag-two" --form-string "source=agent"
@@ -104,7 +123,7 @@ curl -s --noproxy '*' -X POST "$KB_BASE_URL/api/knowledge" \
 `GET` it first and send the full merged list, not just the new ones.
 
 ```bash
-curl -s --noproxy '*' -X PATCH "$KB_BASE_URL/api/knowledge/<id>" \
+. ~/.claude/kb-credentials && curl -s --noproxy '*' -X PATCH "$KB_BASE_URL/api/knowledge/<id>" \
   -H "Authorization: Bearer $KB_API_TOKEN" -H "Content-Type: application/json" \
   -d '{"content": "..."}'
 ```
@@ -198,7 +217,7 @@ situation. Full design: `docs/lessons-system-plan.md`.
 touching systemd / networking / permissions / proxies), call it first:
 
 ```bash
-curl -s --noproxy '*' --get "$KB_BASE_URL/api/lessons/match" \
+. ~/.claude/kb-credentials && curl -s --noproxy '*' --get "$KB_BASE_URL/api/lessons/match" \
   -H "Authorization: Bearer $KB_API_TOKEN" \
   --data-urlencode "signature=<verbatim error text or command>" \
   --data-urlencode "os=linux" \
@@ -280,7 +299,8 @@ re-read the item first.)
 ## Errors
 
 - `401 missing or invalid token` — token wrong or stale; delete
-  `~/.claude/kb-credentials` and re-ask rather than guessing.
+  `~/.claude/kb-credentials` and have the user re-run the installer rather
+  than guessing.
 - `422` on `/api/knowledge` — almost always means it was sent as JSON instead
   of multipart form data.
 - Full status/error code reference: `docs/api.md`.
