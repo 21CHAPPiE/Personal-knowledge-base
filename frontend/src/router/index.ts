@@ -15,6 +15,12 @@ const router = createRouter({
     { path: '/audit', name: 'audit', component: () => import('../views/Audit.vue') },
     { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('../views/Dashboard.vue') },
   ],
+  // Going back to a list should land where you left it, not at the top.
+  // savedPosition only exists on back/forward; the list pages are kept
+  // alive (App.vue), so their content is already there to scroll to.
+  scrollBehavior(_to, _from, savedPosition) {
+    return savedPosition ?? { top: 0 }
+  },
 })
 
 export default router

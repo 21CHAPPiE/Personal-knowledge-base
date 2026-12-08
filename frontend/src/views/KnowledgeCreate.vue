@@ -144,7 +144,7 @@ async function submit() {
         source: 'mobile',
         file: imageFile.value,
       })
-      router.push(`/knowledge/${created.id}`)
+      router.replace(`/knowledge/${created.id}`)
     } else if (mode.value === 'voice') {
       if (!audioBlob.value) throw new Error('先录制一段语音')
       const ext = audioFileName(audioBlob.value.type)
@@ -158,7 +158,7 @@ async function submit() {
         source: 'mobile',
         file,
       })
-      router.push(`/knowledge/${created.id}`)
+      router.replace(`/knowledge/${created.id}`)
     } else {
       if (!title.value.trim()) throw new Error('标题不能为空')
       const created = await createKnowledge({
@@ -169,7 +169,7 @@ async function submit() {
         tags: tagList,
         source: 'manual',
       })
-      router.push(`/knowledge/${created.id}`)
+      router.replace(`/knowledge/${created.id}`)
     }
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e)

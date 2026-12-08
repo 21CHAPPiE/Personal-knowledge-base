@@ -149,7 +149,10 @@ async function remove() {
   busy.value = 'del'
   try {
     await deleteKnowledge(item.value.id)
-    router.push('/knowledge')
+    // Back to wherever the item was opened from (search, list, review…);
+    // replace rather than push, so "back" never lands on the deleted item.
+    if (window.history.state?.back) router.back()
+    else router.replace('/knowledge')
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e)
   } finally {

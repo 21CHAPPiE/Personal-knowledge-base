@@ -1,9 +1,12 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onActivated, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { listProjects, searchKnowledge } from '../api/client'
 import type { KnowledgeItem, Project } from '../types'
 import { fmtTime, TYPE_LABELS } from '../types'
+
+// Named so App.vue's <KeepAlive> can keep this page alive.
+defineOptions({ name: 'Search' })
 
 const route = useRoute()
 const router = useRouter()
@@ -16,21 +19,40 @@ const searched = ref(false)
 const error = ref('')
 
 onMounted(async () => {
-  const initial = typeof route.query.q === 'string' ? route.query.q : ''
-  q.value = initial
   try {
     projects.value = await listProjects()
   } catch {
     /* optional */
   }
-  if (initial) await doSearch()
+})
+
+// Runs on first visit and every time the page is shown again. The address
+// bar is the source of truth: it carries q, type and project, so a back
+// navigation, a reload (iOS often reloads a backgrounded home-screen app)
+// or a search started from the homepage all land on the same state.
+// Re-running the query also drops anything deleted in the meantime.
+onActivated(async () => {
+  if (typeof route.query.q !== 'string' || !route.query.q.trim()) return
+  q.value = route.query.q
+  type.value = typeof route.query.type === 'string' ? route.query.type : ''
+  const p = Number(route.query.project)
+  project.value = route.query.project && Number.isFinite(p) ? p : ''
+  await runSearch()
 })
 
 async function doSearch() {
   if (!q.value.trim()) return
+  const query: Record<string, string> = { q: q.value.trim() }
+  if (type.value) query.type = type.value
+  if (project.value !== '') query.project = String(project.value)
+  router.replace({ query })
+  await runSearch()
+}
+
+async function runSearch() {
+  if (!q.value.trim()) return
   searched.value = true
   error.value = ''
-  router.replace({ query: { q: q.value.trim() } })
   try {
     results.value = await searchKnowledge(
       q.value.trim(),

@@ -32,7 +32,10 @@ function tokenFromUrl(): string | null {
     if (token == null) return null
     localStorage.setItem('kb_token', token)
     url.searchParams.delete('kb_token')
-    window.history.replaceState({}, '', url.toString())
+    // Keep the existing state object: vue-router stores its back/position
+    // bookkeeping there, and replacing it with {} breaks "back" and scroll
+    // restoration on every launch from the token-carrying bookmark.
+    window.history.replaceState(window.history.state, '', url.toString())
     return token
   } catch {
     return null
