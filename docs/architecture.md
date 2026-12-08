@@ -150,7 +150,7 @@ Personal-knowledge-base/
 │                              #   Projects/ProjectDetail/Search/KnowledgeGraph/Review/Audit）
 ├── mcp/kb_mcp_server.py       # 零依赖 MCP stdio server（8 个工具），调用 backend REST
 ├── skills/kb/SKILL.md         # kb Skill 源文件（经 GET /api/skill/kb 分发）
-├── data/                      # knowledge.db + uploads/ + access.jsonl（.gitignore 管理，.gitkeep 保留目录）
+├── data/                      # knowledge.db + uploads/ + access.jsonl（.gitignore 管理，.gitkeep 保留目录）；未设 KB_DATA_DIR 时的默认位置，systemd 部署用 /srv/pkb/data
 ├── scripts/
 │   ├── dev.sh / dev.ps1               # 一键起前后端（开发模式，127.0.0.1:8000 + 5173；不加载 env 文件）
 │   ├── e2e_verify.py                  # 对运行中的 backend 做真实 HTTP 端到端检查（会写入测试数据）
@@ -171,7 +171,7 @@ Personal-knowledge-base/
 │   │   ├── frpc-kb-https.toml         # 追加到 frpc.toml 的 tcp 直通 proxy（8443）
 │   │   └── README.md                  # 上线步骤
 │   └── systemd/                       # 唯一的服务定义（<服务账户>、<服务账户家目录> 为占位符，安装前替换）
-│       ├── kb-backend.service         # backend，只监听 127.0.0.1:8000，EnvironmentFile=<服务账户家目录>/.kb_backend.env
+│       ├── kb-backend.service         # backend，只监听 127.0.0.1:8000，KB_DATA_DIR=/srv/pkb/data，EnvironmentFile=<服务账户家目录>/.kb_backend.env
 │       ├── kb-frontend.service        # Vite 开发服务器，监听 0.0.0.0:5173（临时，HTTPS 上线后下线）
 │       ├── kb-embed.service           # llama-server bge-m3 向量服务（127.0.0.1:18090）
 │       ├── kb-rerank.service          # llama-server bge-reranker-v2-m3 精排服务（127.0.0.1:18092）

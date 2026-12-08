@@ -10,6 +10,11 @@ After=network.target
 Type=simple
 User=<服务账户>
 WorkingDirectory=<服务账户家目录>/Personal-knowledge-base/backend
+# 数据（knowledge.db、uploads/、access.jsonl）与代码分开放，不在仓库的 data/ 下：
+# 重新 clone 或删掉代码目录都不会碰到数据。目录需归 <服务账户> 所有。
+# 注意 systemd 里 EnvironmentFile 的值会覆盖这里的 Environment=，
+# 所以 .kb_backend.env 里不要再写 KB_DATA_DIR。
+Environment=KB_DATA_DIR=/srv/pkb/data
 # 与 scripts/ 读取的是同一个文件，格式为每行 KEY=VALUE
 EnvironmentFile=<服务账户家目录>/.kb_backend.env
 ExecStart=<服务账户家目录>/Personal-knowledge-base/backend/.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000

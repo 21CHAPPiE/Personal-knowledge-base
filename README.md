@@ -32,7 +32,7 @@ npm run dev
 
 Windows 下也可用 `scripts/dev.ps1` 一键启动前后端，Linux/macOS 用 `scripts/dev.sh`。
 
-数据落在 `data/`（`knowledge.db` + `uploads/` + 访问日志 `access.jsonl`），不进入 Git。
+数据默认落在 `data/`（`knowledge.db` + `uploads/` + 访问日志 `access.jsonl`），不进入 Git；`deploy/systemd/` 部署时由 `KB_DATA_DIR` 指到 `/srv/pkb/data`，与代码目录分开。
 
 ## 环境变量
 
@@ -185,6 +185,7 @@ irm <你的知识库地址>/api/skill/install.ps1 | iex
 - **前端用 build 产物**：`cd frontend && npm ci && npm run build`，Caddy 直接托管 `frontend/dist`，
   不再把 Vite 开发服务器暴露到公网；前端有改动要重新 build。
 - **后端只监听本机**：`deploy/systemd/kb-backend.service` 以 `--host 127.0.0.1` 启动，外部只能经 Caddy（或本机 Vite 代理）访问。
+- **数据与代码分开**：后端单元固定 `KB_DATA_DIR=/srv/pkb/data`，不放在仓库的 `data/` 下（`.kb_backend.env` 里不要再设 `KB_DATA_DIR`，systemd 中它会覆盖单元里的值）。
 - **服务定义只有一份**：`deploy/systemd/` 下 6 个单元（后端、Vite、embed、rerank、夜间维护及其 timer），其中 `<服务账户>`、
   `<服务账户家目录>` 是占位符，安装前替换。Vite 单元在 HTTPS 上线后下线。
 - 用 8443 而不是 443 的原因、iPhone 主屏幕图标要重新添加、上线后下线旧的 5173/8000 入口等步骤，
