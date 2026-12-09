@@ -36,3 +36,6 @@ start_result.txt
 .DS_Store
 Thumbs.db
 scratchpad/
+
+# --- 本机专用文档（含本机账户、网段、盘点结果）---
+docs/deploy-runbook.local.md
