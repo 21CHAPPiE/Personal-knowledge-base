@@ -1,5 +1,6 @@
 # <服务账户>、<服务账户家目录> 是占位符，安装前替换成实际值（见 deploy/https/README.md）。
-# 临时保留：HTTPS（deploy/https/）上线、前端改用 build 产物后下线。
+# 仅供本机开发：只监听 127.0.0.1，不安装到生产环境，不经 frp 或任何方式对外暴露。
+# 生产环境的前端由 Caddy 托管 build 产物（见 deploy/https/）。Vite 开发服务器暴露到公网可被远程执行命令。
 [Unit]
 Description=Personal Knowledge Base frontend (vite dev server)
 After=network.target kb-backend.service
@@ -9,7 +10,7 @@ Type=simple
 User=<服务账户>
 WorkingDirectory=<服务账户家目录>/Personal-knowledge-base/frontend
 Environment=PATH=/usr/bin:/bin
-ExecStart=/usr/bin/node node_modules/.bin/vite --host 0.0.0.0 --port 5173
+ExecStart=/usr/bin/node node_modules/.bin/vite --host 127.0.0.1 --port 5173
 Restart=on-failure
 RestartSec=5s
 

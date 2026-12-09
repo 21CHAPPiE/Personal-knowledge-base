@@ -27,11 +27,11 @@ iPhone/电脑 ──HTTPS──▶ 中转机:8443 (frps，只转发) ──frp(T
    sudo systemctl edit caddy     # 加入下面三行后保存
    #   [Service]
    #   Environment=KB_DOMAIN=kb.你的域名
-   #   Environment=KB_FRONTEND_DIST=/opt/pkb/frontend/dist
+   #   Environment=KB_FRONTEND_DIST=/srv/pkb/app/frontend/dist
    sudo -u caddy KB_DOMAIN=kb.你的域名 caddy validate --config /etc/caddy/Caddyfile
    sudo systemctl restart caddy
    ```
-7. **frp**：把 `frpc-kb-https.toml` 的内容追加到 frpc.toml 并重启 frpc；中转机放行 TCP 8443（安全组 + 防火墙 + frps 的 allowPorts）。
+7. **frp**：把 `frpc-kb-https.toml` 的内容追加到 `/etc/frp/frpc.toml`（root 所有，600，见 `docs/deploy-runbook.md` 第 9 节）并重启 frpc；中转机放行 TCP 8443（安全组 + 防火墙 + frps 的 allowPorts）。
 8. **验证**：
    - `curl -I https://kb.你的域名:8443/health` 返回 200，且没有证书错误；
    - iPhone Safari 打开 `https://kb.你的域名:8443`，地址栏有锁；

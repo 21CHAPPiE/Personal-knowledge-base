@@ -187,7 +187,7 @@ irm <你的知识库地址>/api/skill/install.ps1 | iex
 - **后端只监听本机**：`deploy/systemd/kb-backend.service` 以 `--host 127.0.0.1` 启动，外部只能经 Caddy（或本机 Vite 代理）访问。
 - **数据与代码分开**：后端单元固定 `KB_DATA_DIR=/srv/pkb/data`，不放在仓库的 `data/` 下（`.kb_backend.env` 里不要再设 `KB_DATA_DIR`，systemd 中它会覆盖单元里的值）。
 - **服务定义只有一份**：`deploy/systemd/` 下 6 个单元（后端、Vite、embed、rerank、夜间维护及其 timer），其中 `<服务账户>`、
-  `<服务账户家目录>` 是占位符，安装前替换。Vite 单元在 HTTPS 上线后下线。
+  `<服务账户家目录>` 是占位符，安装前替换。Vite 单元只监听 127.0.0.1、仅供本机开发，不装到生产；HTTPS 上线前前端不对外。
 - 用 8443 而不是 443 的原因、iPhone 主屏幕图标要重新添加、上线后下线旧的 5173/8000 入口等步骤，
   见 [`deploy/https/README.md`](deploy/https/README.md)。
 

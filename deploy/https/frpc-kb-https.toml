@@ -1,4 +1,4 @@
-# 追加到本地服务器现有的 frpc.toml（frp v0.52 及以上的 TOML 格式）。
+# 追加到本地服务器的 /etc/frp/frpc.toml（root 所有、600；frp v0.52 及以上的 TOML 格式）。
 # 类型用 tcp 直通：浏览器的 TLS 连接原样穿过 frp，到本地的 Caddy 才解密。
 # frpc 与 frps 之间的连接从 v0.50.0 起默认就走 TLS，无需另配。
 

@@ -54,7 +54,7 @@ deploy/https/       Caddyfile                  本地 Caddy：终止 TLS，/api 
                     README.md                  HTTPS 上线步骤
 deploy/systemd/     唯一的服务定义；<服务账户>、<服务账户家目录> 为占位符，安装前替换
                     kb-backend.service         后端，只监听 127.0.0.1:8000，KB_DATA_DIR=/srv/pkb/data，EnvironmentFile=<服务账户家目录>/.kb_backend.env
-                    kb-frontend.service        Vite 开发服务器，监听 0.0.0.0:5173（临时，HTTPS 上线后下线）
+                    kb-frontend.service        Vite 开发服务器，只监听 127.0.0.1:5173，仅供本机开发，不装到生产
                     kb-embed.service           llama-server bge-m3 向量服务（127.0.0.1:18090）
                     kb-rerank.service          llama-server bge-reranker-v2-m3 精排服务（127.0.0.1:18092）
                     kb-maintenance.service/.timer  每晚 03:17 跑 scripts/kb_maintenance.py
