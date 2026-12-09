@@ -140,6 +140,19 @@ scripts：`KB_BASE_URL`/`KB_API_TOKEN`（`e2e_verify.py` 的 `KB_BASE_URL` 只�
 - 不删 `data/uploads/.gitkeep` 和 `data/.gitkeep`
 - coding agent 不得读取、打印或提交 `.env`、`~/.kb_backend.env`、`~/.claude/kb-credentials` 的内容：需要凭证时在同一条 shell 命令里加载为变量直接使用（如 `. ~/.claude/kb-credentials && curl ...`），不要 cat/Read 这些文件，不要 echo 变量值；调接口时不要用 `curl -v`、`set -x` 等会把 `Authorization` 头打印出来的调试方式；首次配置优先让用户在自己的终端运行 `scripts/install_kb_skill.*` 输入，而不是在对话里报出 token
 
+## 提交与推送约定
+
+每次 `git push` 之前，按下面几步更新 README，然后和要推送的改动一起提交，可以单独作为一个提交：
+
+1. 运行 `date '+%Y-%m-%d %H:%M %Z'`，用它的实际输出更新 README 开头的「最后更新」。时间不要手写。
+2. 在 README「最近更新」的最上面加一条，格式是 `- <同一个时间>：<概况>`。
+   - 一次 push 只加一条，涵盖这次 push 的全部提交。
+   - 概况写一两句话，说清改了什么。
+3. 「最近更新」只保留最近 5 条。多出来的最旧条目，移到 `CHANGELOG.md` 的最上面，整个文件按时间倒序排列。
+4. 概况只写功能和文档层面的变化：
+   - 不写服务器信息、账户名、IP，也不写入侵细节。
+   - 安全相关的改动，只写「部署与安全加固」这类概括。
+
 ## MCP 使用方式
 
 ```bash

@@ -1,5 +1,7 @@
 # Personal Knowledge Base（个人知识库）
 
+> 最后更新：2026-12-09 02:20 PST
+
 面向个人项目与日常知识持续积累的云端个人知识库 MVP。
 
 - **手机**（浏览器/PWA）：随时录入文本、上传截图、录制并上传语音
@@ -9,6 +11,12 @@
 
 技术栈：Python 3.8.10 + FastAPI + SQLite(FTS5) + 附件目录 / Vue 3 + TypeScript + Vite(PWA) / 零依赖 MCP server。
 架构细节见 [docs/architecture.md](docs/architecture.md)，API 文档见 [docs/api.md](docs/api.md)，后续开发指引见 [CLAUDE.md](CLAUDE.md)。
+
+## 最近更新
+
+只保留最近 5 条，更早的见 [CHANGELOG.md](CHANGELOG.md)。
+
+- 2026-12-09 02:20 PST：部署与安全加固：前端开发服务器单元改为只监听本机、仅供开发，生产环境的前端改由 HTTPS 反向代理托管构建产物，相关文档同步更新。新增提交与推送约定：每次推送更新本页的「最后更新」和「最近更新」，更早的记录移入 CHANGELOG.md。
 
 ## 快速开始（新机器）
 
