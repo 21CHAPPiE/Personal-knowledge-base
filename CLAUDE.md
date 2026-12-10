@@ -88,7 +88,7 @@ scripts/dev.sh    # Linux/macOS
 ## 测试命令
 
 ```bash
-cd backend && python -m pytest tests -q        # 后端全量（当前 125 项）
+cd backend && python -m pytest tests -q        # 后端全量（当前 130 项）
 python scripts/e2e_verify.py                   # 真实 HTTP 端到端（backend 必须先启动）
 cd frontend && npm run typecheck && npm run build
 ```
@@ -170,7 +170,7 @@ claude mcp add kb -- python D:/aaa_hydro/Personal-knowledge-base/mcp/kb_mcp_serv
 - 返回导航修复：独立 PWA 下子页面有返回按钮；搜索页与知识列表保留筛选、结果和滚动位置；新建后与删除后不留多余历史
 - HTTPS 部署文件：`deploy/https/`（acme.sh 自动续期证书 + Caddy 终止 TLS + frp tcp 直通；后端只监听本机的单元在 `deploy/systemd/`）
 - MCP：8 工具，零依赖 stdio；真实子进程往返验证通过（含中文+tags、按名/按 id 解析项目）
-- 测试：125 项后端 pytest 全过（2026-12-07 复核）；`scripts/e2e_verify.py` 13 项真实 HTTP 检查全过（2026-12-07 对临时数据目录的独立实例复核，未写正式库）
+- 测试：130 项后端 pytest 全过（2026-12-09 复核）；`scripts/e2e_verify.py` 13 项真实 HTTP 检查全过（2026-12-07 对临时数据目录的独立实例复核，未写正式库）
 - 集成验证（真实启动）：/health、项目创建、知识写入、附件字节往返、中英文搜索、项目上下文、前端页面/代理/PWA 资源/SPA 路由均实测通过
 
 ## 当前待办

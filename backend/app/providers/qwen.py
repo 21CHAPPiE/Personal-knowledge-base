@@ -67,9 +67,27 @@ class QwenProvider(LLMProvider):
             raise LLMProviderError(f"HTTP {resp.status_code}: {resp.text[:300]}")
         try:
             data = resp.json()
-            return data["choices"][0]["message"]["content"].strip()
-        except (ValueError, KeyError, IndexError) as exc:
+            choice = data["choices"][0]
+            content = choice["message"]["content"]
+            finish_reason = choice.get("finish_reason")
+        except (ValueError, KeyError, IndexError, TypeError, AttributeError) as exc:
             raise LLMProviderError(f"unexpected response shape: {exc}") from exc
+        # content can legitimately come back null (or empty) — most often when
+        # a reasoning model spends the whole max_tokens budget thinking. That
+        # must surface as LLMProviderError so callers' fallback/502 handling
+        # applies, not as an AttributeError from .strip() that becomes a 500.
+        if content is not None and not isinstance(content, str):
+            raise LLMProviderError(
+                f"unexpected response shape: message.content is {type(content).__name__}")
+        text = (content or "").strip()
+        if not text and finish_reason == "length":
+            raise LLMProviderError(
+                f"empty content with finish_reason=length: the {max_tokens}-token budget "
+                "ran out before any answer text (likely spent on reasoning)")
+        if content is None:
+            raise LLMProviderError(
+                f"empty content: message.content is null (finish_reason={finish_reason})")
+        return text
 
     # Reasoning models (e.g. qwen3.8-27b-local) spend most of max_tokens on
     # reasoning_content before any answer text; observed 2026-08-24 that a

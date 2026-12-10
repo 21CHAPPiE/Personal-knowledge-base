@@ -322,3 +322,77 @@ def test_discrimination_degrades_without_a_reranker(client):
     }).json()
     assert body == {"available": False}, (
         "no reranker means the check is unavailable, not that the group failed it")
+
+
+def _qwen_env(monkeypatch):
+    monkeypatch.setenv("QWEN_BASE_URL", "http://fake.local/v1")
+    monkeypatch.setenv("QWEN_MODEL", "qwen-test")
+
+
+def _reply(monkeypatch, message, finish_reason):
+    import app.providers.qwen as qwen_mod
+
+    monkeypatch.setattr(
+        qwen_mod.httpx,
+        "post",
+        lambda url, json=None, headers=None, timeout=None: FakeResponse(
+            {"choices": [{"message": message, "finish_reason": finish_reason}]}
+        ),
+    )
+
+
+def test_null_content_after_length_is_502_with_reason(client, monkeypatch):
+    """Reasoning used the whole budget: content is null, finish_reason=length.
+    Used to escape as AttributeError (.strip() on None) and become a 500."""
+    _qwen_env(monkeypatch)
+    _reply(monkeypatch, {"content": None, "reasoning_content": "..."}, "length")
+    kid = client.post("/api/knowledge", data={"title": "T", "content": "c"}).json()["id"]
+
+    resp = client.post("/api/llm/summarize", json={"knowledge_id": kid, "fallback": False})
+    assert resp.status_code == 502, resp.text
+    assert "finish_reason=length" in resp.json()["detail"]
+
+    resp = client.post("/api/llm/summarize", json={"knowledge_id": kid, "fallback": True})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["fallback"] is True
+    assert "finish_reason=length" in body["error"]
+
+
+def test_empty_content_after_length_is_502(client, monkeypatch):
+    _qwen_env(monkeypatch)
+    _reply(monkeypatch, {"content": "  "}, "length")
+    kid = client.post("/api/knowledge", data={"title": "T", "content": "c"}).json()["id"]
+    resp = client.post("/api/llm/suggest-tags", json={"knowledge_id": kid, "apply": False, "fallback": False})
+    assert resp.status_code == 502, resp.text
+    assert "finish_reason=length" in resp.json()["detail"]
+
+
+def test_null_content_without_length_is_502_not_500(client, monkeypatch):
+    _qwen_env(monkeypatch)
+    _reply(monkeypatch, {"content": None}, "stop")
+    kid = client.post("/api/knowledge", data={"title": "T", "content": "c"}).json()["id"]
+    resp = client.post("/api/llm/summarize", json={"knowledge_id": kid, "fallback": False})
+    assert resp.status_code == 502, resp.text
+    assert "null" in resp.json()["detail"]
+
+
+def test_chat_null_content_raises_provider_error(monkeypatch):
+    import pytest
+
+    import app.providers.qwen as qwen_mod
+
+    _reply(monkeypatch, {"content": None}, "length")
+    provider = qwen_mod.QwenProvider("http://fake.local/v1", "", "qwen-test")
+    with pytest.raises(qwen_mod.LLMProviderError) as info:
+        provider.chat("hi", max_tokens=64)
+    assert "64-token budget" in str(info.value)
+
+
+def test_chat_empty_content_with_stop_still_returns_empty(monkeypatch):
+    """Unchanged behaviour: an empty answer that finished normally is not an error."""
+    import app.providers.qwen as qwen_mod
+
+    _reply(monkeypatch, {"content": ""}, "stop")
+    provider = qwen_mod.QwenProvider("http://fake.local/v1", "", "qwen-test")
+    assert provider.chat("hi") == ""
