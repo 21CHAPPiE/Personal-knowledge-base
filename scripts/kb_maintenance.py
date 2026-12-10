@@ -44,6 +44,14 @@ _opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 DUPLICATE_THRESHOLD = 0.93   # near-identical text, not merely related
 GPU_BUSY_PERCENT = 20
 
+# The chat model may be a shared service, so one run must not be able to fire
+# an unbounded number of requests at it. Each of these endpoints makes exactly
+# one chat-model call per request; /api/llm/discrimination uses the local
+# reranker and is not counted.
+DEFAULT_LLM_BUDGET = 30
+LLM_PATHS = ("/api/llm/summarize", "/api/llm/suggest-tags",
+             "/api/llm/abstract-patterns", "/api/llm/match-patterns")
+
 
 def creds():
     """Credentials file by default; env overrides so this can be pointed at a
@@ -84,6 +92,38 @@ def api(method, path, json_body=None, fields=None):
     req = urllib.request.Request(BASE + path, data=data, headers=headers, method=method)
     with _opener.open(req, timeout=300) as resp:
         return json.load(resp)
+
+
+class LLMBudgetExhausted(Exception):
+    pass
+
+
+class LLMBudget:
+    """Hard cap on chat-model requests for one run.
+
+    A request is counted when it is sent, not when it succeeds: a failed or
+    timed-out call still cost the shared service a request."""
+
+    def __init__(self, limit):
+        self.limit = limit
+        self.used = 0
+        self.skipped = 0
+
+    def take(self):
+        if self.used >= self.limit:
+            self.skipped += 1
+            raise LLMBudgetExhausted("大模型调用已达本次上限 %d 次" % self.limit)
+        self.used += 1
+
+
+BUDGET = LLMBudget(DEFAULT_LLM_BUDGET)
+
+
+def llm(path, payload):
+    """POST to a chat-model endpoint, charged against BUDGET."""
+    assert path in LLM_PATHS, path
+    BUDGET.take()
+    return api("POST", path, json_body=payload)
 
 
 def gpu_busy():
@@ -153,7 +193,7 @@ def propose(kind, title, body, about, dry_run):
             ("/api/llm/summarize", {"knowledge_id": created["id"], "fallback": True}),
             ("/api/llm/suggest-tags", {"knowledge_id": created["id"], "apply": True})):
         try:
-            api("POST", path, json_body=payload)
+            llm(path, payload)
         except Exception:  # noqa: BLE001 - a proposal without a digest is still a proposal
             pass
     return created
@@ -181,8 +221,11 @@ def fill_summaries(items, log, limit, dry_run):
             done += 1
             continue
         try:
-            api("POST", "/api/llm/summarize", json_body={"knowledge_id": it["id"], "fallback": False})
+            llm("/api/llm/summarize", {"knowledge_id": it["id"], "fallback": False})
             done += 1
+        except LLMBudgetExhausted as exc:
+            log("  摘要停止：%s，剩余 %d 条留到下次" % (exc, len(todo) - todo.index(it)))
+            break
         except Exception as exc:  # noqa: BLE001
             log("  摘要失败 id=%s: %s" % (it["id"], exc))
     if done:
@@ -316,7 +359,10 @@ def _abstract(batch, log):
         payload = {"items": [{"id": it["id"], "title": it["title"], "excerpt": _excerpt(it, 400)}
                              for it in chunk]}
         try:
-            result = api("POST", "/api/llm/abstract-patterns", json_body=payload)
+            result = llm("/api/llm/abstract-patterns", payload)
+        except LLMBudgetExhausted as exc:
+            log("  抽象停止：%s" % exc)
+            break
         except Exception as exc:  # noqa: BLE001
             log("  抽象失败: %s" % exc)
             continue
@@ -422,7 +468,10 @@ def find_logic_groups(items, open_props, log, dry_run):
             {"id": kid, "pattern": text, "where": _where(by_id[kid])}
             for kid, text in patterns.items() if kid in by_id]}
         try:
-            result = api("POST", "/api/llm/match-patterns", json_body=payload)
+            result = llm("/api/llm/match-patterns", payload)
+        except LLMBudgetExhausted as exc:
+            log("  跨情境匹配停止：%s" % exc)
+            break
         except Exception as exc:  # noqa: BLE001
             log("  跨情境匹配失败: %s" % exc)
             continue
@@ -462,11 +511,17 @@ def main():
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--force", action="store_true", help="GPU 忙也照跑")
     ap.add_argument("--summary-limit", type=int, default=20)
+    ap.add_argument("--llm-budget", type=int, default=DEFAULT_LLM_BUDGET,
+                    help="本次最多向大模型发多少次请求（摘要、tag、逻辑分组都算），默认 %d；"
+                         "用完后其余需要大模型的步骤跳过，留到下次" % DEFAULT_LLM_BUDGET)
     ap.add_argument("--logic-groups", action="store_true",
                     help="额外跑一遍\"哪几条底层逻辑相通\"分析（每次调用都要经过全部符合条件的"
                          "批次调本地模型，比其它检查贵得多；先手动跑几次确认输出质量，"
                          "再决定要不要并入默认的每夜例行）")
     args = ap.parse_args()
+    if args.llm_budget < 0:
+        ap.error("--llm-budget 不能为负数")
+    BUDGET.__init__(args.llm_budget)
 
     started = time.time()
     lines = []
@@ -508,9 +563,19 @@ def main():
     if not dups and not stale and not logic:
         log("  没有需要人工确认的问题")
 
+    log("大模型调用 %d/%d 次%s" % (
+        BUDGET.used, BUDGET.limit,
+        "，另有 %d 次因达到上限未发出" % BUDGET.skipped if BUDGET.skipped else ""))
+
     if not args.dry_run:
-        state["last_run"] = max([i["updated_at"] for i in items] or
-                                [datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")])
+        if BUDGET.skipped:
+            # Work was left undone for lack of budget. Keep the old high-water
+            # mark so the same entries are in scope next run, instead of being
+            # skipped for good once the incremental window moves past them.
+            log("因达到大模型调用上限，增量起点保持 %s 不变" % (since or "（无）"))
+        else:
+            state["last_run"] = max([i["updated_at"] for i in items] or
+                                    [datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")])
         state["last_summary"] = lines[-8:]
         save_state(state)
 

@@ -41,7 +41,7 @@ scripts/            dev.sh / dev.ps1           一键起前后端（开发模式
                     install_kb_skill.sh / .ps1 新机器一条命令装 kb Skill 到 ~/.claude/skills/kb 并写 ~/.claude/kb-credentials
                     kb_shell_hook.sh           经 BASH_ENV 挂载，命令失败时查教训库并打印到 stderr
                     machine_id.py              输出 <hostname>/<uuid6> 机器标识（教训的 machine: tag）
-                    kb_maintenance.py          夜间维护：补向量/摘要，合并/关联类改动写成 kind:proposal 待审
+                    kb_maintenance.py          夜间维护：补向量/摘要，合并/关联类改动写成 kind:proposal 待审；每次调用大模型不超过 --llm-budget（默认 30）
                     kb_export.py               全库导出 NDJSON + data/ 打包，--verify 回读校验
                     kb_unpack.py               把一条长知识拆成逐条论点
                     kb_book_extract.py         小说 epub 按章抽取事件（含动机/利害）
@@ -88,7 +88,7 @@ scripts/dev.sh    # Linux/macOS
 ## 测试命令
 
 ```bash
-cd backend && python -m pytest tests -q        # 后端全量（当前 130 项）
+cd backend && python -m pytest tests -q        # 后端全量（当前 136 项）
 python scripts/e2e_verify.py                   # 真实 HTTP 端到端（backend 必须先启动）
 cd frontend && npm run typecheck && npm run build
 ```
@@ -170,7 +170,7 @@ claude mcp add kb -- python D:/aaa_hydro/Personal-knowledge-base/mcp/kb_mcp_serv
 - 返回导航修复：独立 PWA 下子页面有返回按钮；搜索页与知识列表保留筛选、结果和滚动位置；新建后与删除后不留多余历史
 - HTTPS 部署文件：`deploy/https/`（acme.sh 自动续期证书 + Caddy 终止 TLS + frp tcp 直通；后端只监听本机的单元在 `deploy/systemd/`）
 - MCP：8 工具，零依赖 stdio；真实子进程往返验证通过（含中文+tags、按名/按 id 解析项目）
-- 测试：130 项后端 pytest 全过（2026-12-09 复核）；`scripts/e2e_verify.py` 13 项真实 HTTP 检查全过（2026-12-07 对临时数据目录的独立实例复核，未写正式库）
+- 测试：136 项后端 pytest 全过（2026-12-09 复核）；`scripts/e2e_verify.py` 13 项真实 HTTP 检查全过（2026-12-07 对临时数据目录的独立实例复核，未写正式库）
 - 集成验证（真实启动）：/health、项目创建、知识写入、附件字节往返、中英文搜索、项目上下文、前端页面/代理/PWA 资源/SPA 路由均实测通过
 
 ## 当前待办
